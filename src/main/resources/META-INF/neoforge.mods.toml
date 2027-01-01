@@ -5,7 +5,7 @@ issueTrackerURL="https://github.com/AlexModGuy/AlexsMobs/issues"
 
 [[mods]]
 modId="alexsmobs"
-version="1.22.9-26.3"
+version="1.22.9-26.2"
 displayName="Alex's Mobs"
 displayURL="https://www.curseforge.com/minecraft/mc-mods/alexs-mobs"
 bannerFile="alexs_mobs.png"
@@ -27,14 +27,14 @@ config = "mixins.alexsmobs.json"
 [[dependencies.alexsmobs]]
     modId="neoforge"
     type="required"
-    versionRange="[26.3,)"
+    versionRange="[26.2,)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.alexsmobs]]
     modId="minecraft"
     type="required"
-    versionRange="[26.3,)"
+    versionRange="[26.2,)"
     ordering="NONE"
     side="BOTH"
 
