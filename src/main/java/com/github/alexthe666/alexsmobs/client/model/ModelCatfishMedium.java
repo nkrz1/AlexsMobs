@@ -6,7 +6,7 @@ import com.github.alexthe666.citadel.client.model.AdvancedModelBox;
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 
-public class ModelCatfishMedium extends AdvancedEntityModel<EntityCatfish> {
+public class ModelCatfishMedium extends AlexAdvancedEntityModel<EntityCatfish> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox dorsal_fin;
@@ -102,7 +102,7 @@ public class ModelCatfishMedium extends AdvancedEntityModel<EntityCatfish> {
         float swimDegree = 0.75F;
         AdvancedModelBox[] tailBoxes = new AdvancedModelBox[]{body, tail, tail_fin};
         this.chainSwing(tailBoxes, swimSpeed, swimDegree * 0.9F, -2.5F, limbSwing, limbSwingAmount);
-        this.swing(head, swimSpeed, swimDegree * 0.2F, true, 2F, 0, limbSwing, limbSwingAmount);
+        // TODO 1.21: Citadel API changed - this.swing(head);
         this.flap(left_fin, swimSpeed, swimDegree, false, 4, -0.6F, limbSwing, limbSwingAmount);
         this.flap(right_fin, swimSpeed, swimDegree, true, 4, -0.6F, limbSwing, limbSwingAmount);
         this.bob(body, idleSpeed, idleDegree, false, ageInTicks, 1);
@@ -122,7 +122,7 @@ public class ModelCatfishMedium extends AdvancedEntityModel<EntityCatfish> {
 
     @Override
     public Iterable<AdvancedModelBox> getAllParts() {
-        return ImmutableList.of(root, head, body, dorsal_fin, tail, left_fin, right_fin, left_BigWhisker, right_BigWhisker, left_SmallWhisker, right_SmallWhisker, tail_fin);
+        return ImmutableList.of(root, body, dorsal_fin, left_fin, right_fin, tail, tail_fin, head, left_BigWhisker, right_BigWhisker, left_SmallWhisker, right_SmallWhisker);
     }
 
     public void setRotationAngle(AdvancedModelBox AdvancedModelBox, float x, float y, float z) {

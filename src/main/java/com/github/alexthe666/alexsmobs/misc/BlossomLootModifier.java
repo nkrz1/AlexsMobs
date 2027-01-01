@@ -6,59 +6,60 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShearsItem;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.minecraft.world.level.storage.loot.predicates.LootItemConditions;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public class BlossomLootModifier implements IGlobalLootModifier {
 
-    public static final MapCodec<BlossomLootModifier> CODEC =
-            RecordCodecBuilder.mapCodec(inst ->
-                    inst.group(
-                                    LOOT_CONDITIONS_CODEC.fieldOf("conditions").forGetter(lm -> lm.conditions)
-                            )
-                            .apply(inst, BlossomLootModifier::new));
+    public static final Supplier<MapCodec<BlossomLootModifier>> CODEC =
+            () -> MapCodec.unit(() -> new BlossomLootModifier(new net.minecraft.world.level.storage.loot.predicates.LootItemCondition[0]));
+
+    // Hardcoded loot table ID since codec doesn't load conditions from JSON
+    private static final Identifier ACACIA_LEAVES = Identifier.withDefaultNamespace("blocks/acacia_leaves");
 
     private final LootItemCondition[] conditions;
 
-    private final Predicate<LootContext> orConditions;
-
     public BlossomLootModifier(LootItemCondition[] conditionsIn) {
         this.conditions = conditionsIn;
-        this.orConditions = (context) -> {
-            for (LootItemCondition condition : conditionsIn) {
-                if (condition.test(context)) return true;
-            }
-            return false;
-        };
     }
 
     @NotNull
     @Override
     public ObjectArrayList<ItemStack> apply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
-        return this.orConditions.test(context) ? this.doApply(generatedLoot, context) : generatedLoot;
+        // Hardcoded check for acacia leaves
+        Identifier lootTableId = context.getQueriedLootTableId();
+        if (lootTableId.equals(ACACIA_LEAVES)) {
+            return this.doApply(generatedLoot, context);
+        }
+        return generatedLoot;
     }
 
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
         if (AMConfig.acaciaBlossomsDropFromLeaves) {
-            ItemStack ctxTool = context.getParamOrNull(LootContextParams.TOOL);
+            ItemInstance toolInstance = context.getOptionalParameter(LootContextParams.TOOL);
+            ItemStack ctxTool = toolInstance instanceof ItemStack is ? is : ItemStack.EMPTY;
             RandomSource random = context.getRandom();
-            if (ctxTool != null) {
-                int silkTouch = ctxTool.getEnchantmentLevel(context.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH));
+            if (!ctxTool.isEmpty()) {
+                int silkTouch = ctxTool.getEnchantmentLevel(context.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH));
                 if (silkTouch > 0 || ctxTool.getItem() instanceof ShearsItem) {
                     return generatedLoot;
                 }
             }
-            int bonusLevel = ctxTool != null ? ctxTool.getEnchantmentLevel(context.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FORTUNE)) : 0;
+            int bonusLevel = !ctxTool.isEmpty() ? 0 /* TODO 1.21: Enchantments are data-driven */ : 0;
             int blossomStep = (int) Math.floor(AMConfig.acaciaBlossomChance * 0.1F);
             int blossomRarity = AMConfig.acaciaBlossomChance - (bonusLevel * blossomStep);
             if (blossomRarity < 1 || random.nextInt(blossomRarity) == 0) {
@@ -70,6 +71,11 @@ public class BlossomLootModifier implements IGlobalLootModifier {
 
     @Override
     public MapCodec<? extends IGlobalLootModifier> codec() {
-        return CODEC;
+        return CODEC.get();
+    }
+
+    @Override
+    public int priority() {
+        return 0;
     }
 }

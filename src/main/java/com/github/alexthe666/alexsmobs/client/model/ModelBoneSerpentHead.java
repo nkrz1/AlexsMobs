@@ -7,7 +7,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 
-public class ModelBoneSerpentHead extends AdvancedEntityModel<EntityBoneSerpent> {
+public class ModelBoneSerpentHead extends AlexAdvancedEntityModel<EntityBoneSerpent> {
     private final AdvancedModelBox head;
     private final AdvancedModelBox hornL;
     private final AdvancedModelBox hornR;

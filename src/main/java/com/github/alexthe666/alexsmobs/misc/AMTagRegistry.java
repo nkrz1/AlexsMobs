@@ -2,7 +2,7 @@ package com.github.alexthe666.alexsmobs.misc;
 
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
@@ -113,7 +113,7 @@ public class AMTagRegistry {
     public static final TagKey<Item> GRIZZLY_BREEDABLES = registerItemTag("grizzly_breedables");
     public static final TagKey<Item> GRIZZLY_TAMEABLES = registerItemTag("grizzly_tameables");
     public static final TagKey<Item> HUMMINGBIRD_BREEDABLES = registerItemTag("hummingbird_breedables");
-    public static final TagKey<Item> HUMMINGBIRD_FEEDER_SWEETENERS = registerItemTag("hummingbird_feeder_sweeteners");
+    public static final TagKey<Item> HUMMINGNBIRD_FEEDER_SWEETENERS = registerItemTag("hummingnbird_feeder_sweeteners");
     public static final TagKey<Item> JERBOA_BREEDABLES = registerItemTag("jerboa_breedables");
     public static final TagKey<Item> JERBOA_BEGS_FOR = registerItemTag("jerboa_begs_for");
     public static final TagKey<Item> KANGAROO_BREEDABLES = registerItemTag("kangaroo_breedables");
@@ -233,22 +233,22 @@ public class AMTagRegistry {
     public static final TagKey<Structure> SPAWNS_UNDERMINERS = registerStructureTag("spawns_underminers");
 
     private static TagKey<EntityType<?>> registerEntityTag(String name) {
-        return TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(AlexsMobs.MODID, name));
+        return TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(AlexsMobs.MODID, name));
     }
 
     private static TagKey<Item> registerItemTag(String name) {
-        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(AlexsMobs.MODID, name));
+        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(AlexsMobs.MODID, name));
     }
 
     private static TagKey<Block> registerBlockTag(String name) {
-        return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(AlexsMobs.MODID, name));
+        return TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(AlexsMobs.MODID, name));
     }
 
     private static TagKey<Biome> registerBiomeTag(String name) {
-        return TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(AlexsMobs.MODID, name));
+        return TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(AlexsMobs.MODID, name));
     }
 
     private static TagKey<Structure> registerStructureTag(String name) {
-        return TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(AlexsMobs.MODID, name));
+        return TagKey.create(Registries.STRUCTURE, Identifier.fromNamespaceAndPath(AlexsMobs.MODID, name));
     }
 }

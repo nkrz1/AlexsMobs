@@ -11,7 +11,7 @@ import com.google.common.collect.ImmutableList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
-public class ModelSunbird extends AdvancedEntityModel<EntitySunbird> {
+public class ModelSunbird extends AlexAdvancedEntityModel<EntitySunbird> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox neck;
@@ -149,7 +149,7 @@ public class ModelSunbird extends AdvancedEntityModel<EntitySunbird> {
         this.walk(right_leg, flySpeed, flyDegree * 0.2F, false, 3F, 0F, limbSwing, limbSwingAmount);
         this.bob(body, flySpeed, flyDegree * 6F, false, limbSwing, limbSwingAmount);
         this.faceTarget(netHeadYaw, headPitch, 1, neck, head);
-        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float birdPitch = entityIn.prevBirdPitch + (entityIn.birdPitch - entityIn.prevBirdPitch) * partialTick;
         this.body.rotateAngleX = birdPitch * Mth.DEG_TO_RAD;
 

@@ -1,5 +1,6 @@
 package com.github.alexthe666.alexsmobs.client.model.layered;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.entity.util.Maths;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -7,11 +8,16 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
-public class ModelAMElytra extends HumanoidModel {
+import java.util.WeakHashMap;
+
+public class ModelAMElytra extends HumanoidModel<HumanoidRenderState> {
+    private static final WeakHashMap<LivingEntity, float[]> ALEXSMOBS_ELYTRA_SMOOTH = new WeakHashMap<>();
+
     private final ModelPart rightWing;
     private final ModelPart leftWing;
 
@@ -30,17 +36,38 @@ public class ModelAMElytra extends HumanoidModel {
         return LayerDefinition.create(meshdefinition, 64, 64);
     }
 
-    public ModelAMElytra withAnimations(LivingEntity entity){
-        if(entity != null) {
-            final float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-            final float limbSwingAmount = entity.walkAnimation.speed(partialTick);
-            final float limbSwing = entity.walkAnimation.position() + partialTick;
-            setupAnim(entity, limbSwing, limbSwingAmount, entity.tickCount + partialTick, 0, 0);
+    /**
+     * 26.1 armor uses {@link HumanoidModel#setupAnim(HumanoidRenderState)} from the equipment pipeline; NeoForge does not
+     * currently invoke {@link net.neoforged.neoforge.client.extensions.common.IClientItemExtensions#setupModelAnimations}.
+     */
+    @Override
+    public void setupAnim(HumanoidRenderState state) {
+        super.setupAnim(state);
+        LivingEntity entity = AlexsMobsClientKeys.getLiving(state);
+        if (entity != null) {
+            this.poseTarantulaWingsFromEntity(
+                    entity,
+                    state.walkAnimationPos,
+                    state.walkAnimationSpeed,
+                    state.ageInTicks,
+                    0.0F,
+                    0.0F);
+        } else {
+            this.poseWingsFromHumanoidStateVanilla(state);
         }
-        return  this;
     }
 
-    public void setupAnim(LivingEntity entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public ModelAMElytra withAnimations(LivingEntity entity) {
+        if (entity != null) {
+            final float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+            final float limbSwingAmount = entity.walkAnimation.speed(partialTick);
+            final float limbSwing = entity.walkAnimation.position() + partialTick;
+            this.poseTarantulaWingsFromEntity(entity, limbSwing, limbSwingAmount, entity.tickCount + partialTick, 0.0F, 0.0F);
+        }
+        return this;
+    }
+
+    public void poseTarantulaWingsFromEntity(LivingEntity entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         float f = 0.2617994F;
         float f1 = -0.2617994F;
         float f2 = 0.0F;
@@ -50,7 +77,7 @@ public class ModelAMElytra extends HumanoidModel {
             Vec3 vector3d = entityIn.getDeltaMovement();
             if (vector3d.y < 0.0D) {
                 Vec3 vector3d1 = vector3d.normalize();
-                f4 = 1.0F - (float)Math.pow(-vector3d1.y, 1.5D);
+                f4 = 1.0F - (float) Math.pow(-vector3d1.y, 1.5D);
             }
 
             f = f4 * 0.34906584F + (1.0F - f4) * f;
@@ -65,19 +92,36 @@ public class ModelAMElytra extends HumanoidModel {
         this.leftWing.x = 5.0F;
         this.leftWing.y = f2;
         if (entityIn instanceof AbstractClientPlayer) {
-            AbstractClientPlayer abstractclientplayerentity = (AbstractClientPlayer)entityIn;
-            abstractclientplayerentity.elytraRotX = (float)((double)abstractclientplayerentity.elytraRotX + (double)(f - abstractclientplayerentity.elytraRotX) * 0.1D);
-            abstractclientplayerentity.elytraRotY = (float)((double)abstractclientplayerentity.elytraRotY + (double)(f3 - abstractclientplayerentity.elytraRotY) * 0.1D);
-            abstractclientplayerentity.elytraRotZ = (float)((double)abstractclientplayerentity.elytraRotZ + (double)(f1 - abstractclientplayerentity.elytraRotZ) * 0.1D);
-            this.leftWing.xRot = abstractclientplayerentity.elytraRotX;
-            this.leftWing.yRot = abstractclientplayerentity.elytraRotY;
-            this.leftWing.zRot = abstractclientplayerentity.elytraRotZ;
+            float[] smooth = ALEXSMOBS_ELYTRA_SMOOTH.computeIfAbsent(entityIn, e -> new float[3]);
+            smooth[0] = (float) ((double) smooth[0] + (double) (f - smooth[0]) * 0.1D);
+            smooth[1] = (float) ((double) smooth[1] + (double) (f3 - smooth[1]) * 0.1D);
+            smooth[2] = (float) ((double) smooth[2] + (double) (f1 - smooth[2]) * 0.1D);
+            this.leftWing.xRot = smooth[0];
+            this.leftWing.yRot = smooth[1];
+            this.leftWing.zRot = smooth[2];
         } else {
             this.leftWing.xRot = f;
             this.leftWing.zRot = f1;
             this.leftWing.yRot = f3;
         }
 
+        this.rightWing.x = -this.leftWing.x;
+        this.rightWing.yRot = -this.leftWing.yRot;
+        this.rightWing.y = this.leftWing.y;
+        this.rightWing.xRot = this.leftWing.xRot;
+        this.rightWing.zRot = -this.leftWing.zRot;
+    }
+
+    /**
+     * Same wing attachment math as {@link net.minecraft.client.model.object.equipment.ElytraModel} when no living entity
+     * is attached to render state (matches vanilla equipment extraction for {@link HumanoidRenderState#elytraRotX} etc.).
+     */
+    private void poseWingsFromHumanoidStateVanilla(HumanoidRenderState state) {
+        this.leftWing.x = 5.0F;
+        this.leftWing.y = state.isCrouching ? 3.0F : 0.0F;
+        this.leftWing.xRot = state.elytraRotX;
+        this.leftWing.zRot = state.elytraRotZ;
+        this.leftWing.yRot = state.elytraRotY;
         this.rightWing.x = -this.leftWing.x;
         this.rightWing.yRot = -this.leftWing.yRot;
         this.rightWing.y = this.leftWing.y;

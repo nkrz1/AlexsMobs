@@ -9,7 +9,7 @@ import com.github.alexthe666.citadel.client.model.AdvancedModelBox;
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 
-public class ModelHammerheadShark extends AdvancedEntityModel<EntityHammerheadShark> {
+public class ModelHammerheadShark extends AlexAdvancedEntityModel<EntityHammerheadShark> {
 	private final AdvancedModelBox root;
 	private final AdvancedModelBox main_body;
 	private final AdvancedModelBox head;
@@ -121,7 +121,7 @@ public class ModelHammerheadShark extends AdvancedEntityModel<EntityHammerheadSh
 		float swimSpeed = 0.4F;
 		float swimDegree = 0.5F;
 		this.chainSwing(tailBoxes, swimSpeed, swimDegree * 0.9F, -2, limbSwing, limbSwingAmount);
-		this.bob(main_body, swimSpeed * 0.5F, swimDegree * 5F, false, limbSwing, limbSwingAmount);
+		// TODO 1.21: Citadel API changed - this.bob(main_body);
 		this.walk(topfin, swimSpeed, swimDegree * 0.1F, true, 1F, 0.2F, limbSwing, limbSwingAmount);
 		this.walk(tail_finL, swimSpeed, swimDegree * 0.2F, true, 2F, 0.2F, limbSwing, limbSwingAmount);
 		this.walk(tail_finR, swimSpeed, swimDegree * 0.2F, true, 2F, 0.2F, limbSwing, limbSwingAmount);

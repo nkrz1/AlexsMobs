@@ -9,7 +9,7 @@ import com.github.alexthe666.citadel.client.model.ModelAnimator;
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 
-public class ModelSeaBear extends AdvancedEntityModel<EntitySeaBear> {
+public class ModelSeaBear extends AlexAdvancedEntityModel<EntitySeaBear> {
 	private final AdvancedModelBox root;
 	private final AdvancedModelBox body;
 	private final AdvancedModelBox head;

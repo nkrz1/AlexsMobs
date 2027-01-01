@@ -6,48 +6,48 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.minecraft.world.level.storage.loot.predicates.LootItemConditions;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
+import net.neoforged.neoforge.common.loot.LootModifier;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public class AncientDartLootModifier implements IGlobalLootModifier {
 
-    public static final MapCodec<AncientDartLootModifier> CODEC =
-            RecordCodecBuilder.mapCodec(inst ->
-                    inst.group(
-                                    LOOT_CONDITIONS_CODEC.fieldOf("conditions").forGetter(lm -> lm.conditions)
-                            )
-                            .apply(inst, AncientDartLootModifier::new));
+    public static final Supplier<MapCodec<AncientDartLootModifier>> CODEC =
+            () -> MapCodec.unit(() -> new AncientDartLootModifier(new net.minecraft.world.level.storage.loot.predicates.LootItemCondition[0]));
+
+    // Hardcoded loot table IDs since codec doesn't load conditions from JSON
+    private static final Identifier JUNGLE_TEMPLE = Identifier.withDefaultNamespace("chests/jungle_temple");
+    private static final Identifier JUNGLE_TEMPLE_DISPENSER = Identifier.withDefaultNamespace("chests/jungle_temple_dispenser");
 
     private final LootItemCondition[] conditions;
 
-    private final Predicate<LootContext> orConditions;
-
     public AncientDartLootModifier(LootItemCondition[] conditionsIn) {
         this.conditions = conditionsIn;
-        this.orConditions = (context) -> {
-            for (LootItemCondition condition : conditionsIn) {
-                if (condition.test(context)) return true;
-            }
-            return false;
-        };
     }
 
     @NotNull
     @Override
     public ObjectArrayList<ItemStack> apply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
-        return this.orConditions.test(context) ? this.doApply(generatedLoot, context) : generatedLoot;
+        // Hardcoded check for jungle temple chests
+        Identifier lootTableId = context.getQueriedLootTableId();
+        if (lootTableId.equals(JUNGLE_TEMPLE) || lootTableId.equals(JUNGLE_TEMPLE_DISPENSER)) {
+            return this.doApply(generatedLoot, context);
+        }
+        return generatedLoot;
     }
 
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
         if (AMConfig.addLootToChests) {
-            if (context.getRandom().nextInt(1) == 0) {
-                generatedLoot.add(new ItemStack(AMItemRegistry.ANCIENT_DART.get()));
-            }
+            generatedLoot.add(new ItemStack(AMItemRegistry.ANCIENT_DART.get()));
         }
         return generatedLoot;
     }
@@ -55,7 +55,12 @@ public class AncientDartLootModifier implements IGlobalLootModifier {
 
     @Override
     public MapCodec<? extends IGlobalLootModifier> codec() {
-        return CODEC;
+        return CODEC.get();
+    }
+
+    @Override
+    public int priority() {
+        return 0;
     }
 
 }

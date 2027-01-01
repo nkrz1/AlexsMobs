@@ -12,7 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 
-public class ModelUnderminerDwarf extends AdvancedEntityModel<EntityUnderminer> {
+public class ModelUnderminerDwarf extends AlexAdvancedEntityModel<EntityUnderminer> {
     private final AdvancedModelBox body;
     private final AdvancedModelBox head;
     private final AdvancedModelBox helmet;
@@ -25,6 +25,8 @@ public class ModelUnderminerDwarf extends AdvancedEntityModel<EntityUnderminer> 
     public HumanoidModel.ArmPose rightArmPose = HumanoidModel.ArmPose.EMPTY;
     public boolean crouching;
     public float swimAmount;
+    public boolean riding;
+    public float attackTime;
 
     public ModelUnderminerDwarf() {
         texWidth = 128;
@@ -226,7 +228,7 @@ public class ModelUnderminerDwarf extends AdvancedEntityModel<EntityUnderminer> 
                 this.rightArm.rotateAngleX = this.rightArm.rotateAngleX * 0.5F - ((float)Math.PI / 10F);
                 this.rightArm.rotateAngleY = 0.0F;
                 break;
-            case THROW_SPEAR:
+            case THROW_TRIDENT:
                 this.rightArm.rotateAngleX = this.rightArm.rotateAngleX * 0.5F - Mth.PI;
                 this.rightArm.rotateAngleY = 0.0F;
                 break;
@@ -263,7 +265,7 @@ public class ModelUnderminerDwarf extends AdvancedEntityModel<EntityUnderminer> 
                 this.leftArm.rotateAngleX = this.leftArm.rotateAngleX * 0.5F - ((float)Math.PI / 10F);
                 this.leftArm.rotateAngleY = 0.0F;
                 break;
-            case THROW_SPEAR:
+            case THROW_TRIDENT:
                 this.leftArm.rotateAngleX = this.leftArm.rotateAngleX * 0.5F - Mth.PI;
                 this.leftArm.rotateAngleY = 0.0F;
                 break;

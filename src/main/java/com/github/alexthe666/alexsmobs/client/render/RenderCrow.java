@@ -3,24 +3,26 @@ package com.github.alexthe666.alexsmobs.client.render;
 import com.github.alexthe666.alexsmobs.client.model.ModelCrow;
 import com.github.alexthe666.alexsmobs.client.render.layer.LayerCrowItem;
 import com.github.alexthe666.alexsmobs.entity.EntityCrow;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderCrow extends MobRenderer<EntityCrow, ModelCrow> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/crow.png");
+public class RenderCrow extends MobRenderer<EntityCrow, LivingEntityRenderState, CitadelEntityModelBridge<EntityCrow>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/crow.png");
 
     public RenderCrow(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelCrow(), 0.2F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelCrow()), 0.2F);
         this.addLayer(new LayerCrowItem(this));
     }
 
-    protected void scale(EntityCrow entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
-
-    public ResourceLocation getTextureLocation(EntityCrow entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }

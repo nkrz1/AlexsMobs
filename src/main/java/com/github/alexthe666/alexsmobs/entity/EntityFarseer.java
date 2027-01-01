@@ -1,11 +1,14 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.client.particle.AMParticleRegistry;
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.entity.ai.EntityAINearestTarget3D;
 import com.github.alexthe666.alexsmobs.entity.util.Maths;
-import com.github.alexthe666.alexsmobs.message.MessageSendVisualFlagFromServer;
+import com.github.alexthe666.alexsmobs.network.MessageSendVisualFlagFromServer;
 import com.github.alexthe666.alexsmobs.misc.AMDamageTypes;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.github.alexthe666.citadel.animation.Animation;
@@ -38,13 +41,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 
@@ -88,7 +89,7 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 70D).add(Attributes.ARMOR, 6.0D).add(Attributes.FLYING_SPEED, 0.5F).add(Attributes.ATTACK_DAMAGE, 4.5D).add(Attributes.MOVEMENT_SPEED, 0.35F);
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.farseerSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
@@ -96,22 +97,24 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
         return true;
     }
 
-    public boolean causeFallDamage(float distance, float damageMultiplier) {
+    public boolean causeFallDamage(float distance, float damageMultiplier, net.minecraft.world.damagesource.DamageSource source) {
         return false;
     }
 
+    // checkFallDamage signature changed in 1.21
     protected void checkFallDamage(double y, boolean onGroundIn, BlockState state, BlockPos pos) {
     }
 
-    // getStandingEyeHeight removed in 1.21 - eye height now defined in EntityDimensions
-    // Eye height should be specified when creating EntityDimensions.scalable()
+    // @Override - getStandingEyeHeight signature changed in 1.21
+    protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) {
+        return dimensions.height() * 0.7F;
+    }
 
     @Override
     protected PathNavigation createNavigation(Level level) {
         FlyingPathNavigation flyingpathnavigation = new FlyingPathNavigation(this, level());
         flyingpathnavigation.setCanOpenDoors(false);
         flyingpathnavigation.setCanFloat(true);
-        flyingpathnavigation.setCanPassDoors(true);
         return flyingpathnavigation;
     }
 
@@ -126,14 +129,14 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
         this.targetSelector.addGoal(2, new EntityAINearestTarget3D(this, Player.class, 3, false, true, null));
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         compound.putBoolean("Emerged", this.hasEmerged());
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        this.setHasEmerged(compound.getBoolean("Emerged"));
+        this.setHasEmerged(compound.getBooleanOr("Emerged", false));
     }
 
 
@@ -149,19 +152,14 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
         return AMSoundRegistry.FARSEER_HURT.get();
     }
 
-    public static boolean checkFarseerSpawnRules(EntityType<? extends Monster> animal, ServerLevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource random) {
-        boolean notPeaceful = worldIn.getDifficulty() != Difficulty.PEACEFUL;
-        boolean darkEnough = isDarkEnoughToSpawn(worldIn, pos, random);
-        boolean inFarseerArea = isFarseerArea(worldIn, pos);
-        return notPeaceful && darkEnough && inFarseerArea;
+    public static boolean checkFarseerSpawnRules(EntityType<? extends Monster> animal, ServerLevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
+        return worldIn.getDifficulty() != Difficulty.PEACEFUL && isDarkEnoughToSpawn(worldIn, pos, random) && isFarseerArea(worldIn, pos);
     }
 
     private static boolean isFarseerArea(ServerLevelAccessor iServerWorld, BlockPos pos) {
-        double borderDistance = iServerWorld.getWorldBorder().getDistanceToBorder(pos.getX(), pos.getZ());
-        return !AMConfig.restrictFarseerSpawns || borderDistance < AMConfig.farseerBorderSpawnDistance;
+        return !AMConfig.restrictFarseerSpawns || iServerWorld.getWorldBorder().getDistanceToBorder(pos.getX(), pos.getZ()) < AMConfig.farseerBorderSpawnDistance;
     }
 
-    @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(HAS_EMERGED, false);
@@ -203,7 +201,7 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
     public LivingEntity getLaserTarget() {
         if (!this.hasLaser()) {
             return null;
-        } else if (this.level().isClientSide) {
+        } else if (this.level().isClientSide()) {
             if (this.laserTargetEntity != null) {
                 return this.laserTargetEntity;
             } else {
@@ -293,7 +291,7 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
                 this.setInvisible(this.hasEffect(MobEffects.INVISIBILITY));
             }
             if (this.getAnimation() == ANIMATION_EMERGE) {
-                if(this.level().isClientSide){
+                if(this.level().isClientSide()){
                     this.level().addParticle(AMParticleRegistry.STATIC_SPARK.get(), this.getRandomX(0.75F), this.getRandomY(), this.getRandomZ(0.75F), (this.getRandom().nextFloat() - 0.5F) * 0.2F, this.getRandom().nextFloat() * 0.2F, (this.getRandom().nextFloat() - 0.5F) * 0.2F);
                 }
                 if(this.getAnimationTick() == 1){
@@ -366,8 +364,6 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
         }
         AnimationHandler.INSTANCE.updateAnimations(this);
     }
-
-    @OnlyIn(Dist.CLIENT)
     public void handleEntityEvent(byte id) {
         if (id >= 40 && id <= 43) {
             int i = id - 40;
@@ -493,7 +489,7 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
     }
 
     public void travel(Vec3 vec3) {
-        if (this.isEffectiveAi() || this.isControlledByLocalInstance()) {
+        if (this.isEffectiveAi() || this.isLocalInstanceAuthoritative()) {
             if (this.isInWater()) {
                 this.moveRelative(0.02F, vec3);
                 this.move(MoverType.SELF, this.getDeltaMovement());
@@ -512,8 +508,9 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
         this.calculateEntityAnimation(false);
     }
 
-    public boolean isInvulnerableTo(DamageSource dmg) {
-        return super.isInvulnerableTo(dmg) || this.getAnimation() == ANIMATION_EMERGE;
+    @Override
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource dmg) {
+        return super.isInvulnerableTo(level, dmg) || this.getAnimation() == ANIMATION_EMERGE;
     }
 
     private static class RandomFlyGoal extends Goal {
@@ -639,7 +636,9 @@ public class EntityFarseer extends Monster implements IAnimatedEntity {
                         laserUseTime = 0;
                         if (canLaserHit) {
                             float healthTenth = target.getMaxHealth() * 0.1F;
-                            if(target.hurt(AMDamageTypes.causeFarseerDamage(EntityFarseer.this), random.nextInt(2) + Math.max(6, healthTenth)) && !target.isAlive()){
+                            if (EntityFarseer.this.level() instanceof ServerLevel serverLevel
+                                    && target.hurtServer(serverLevel, AMDamageTypes.causeFarseerDamage(EntityFarseer.this), random.nextInt(2) + Math.max(6, healthTenth))
+                                    && !target.isAlive()) {
                                 AlexsMobs.sendMSGToAll(new MessageSendVisualFlagFromServer(target.getId(), 87));
                             }
                             timeSinceLastSuccessfulAttack = 0;

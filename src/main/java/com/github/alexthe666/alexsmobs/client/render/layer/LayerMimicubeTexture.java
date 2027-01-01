@@ -1,25 +1,36 @@
 package com.github.alexthe666.alexsmobs.client.render.layer;
 
-import com.github.alexthe666.alexsmobs.client.model.ModelMimicube;
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
 import com.github.alexthe666.alexsmobs.client.render.RenderMimicube;
 import com.github.alexthe666.alexsmobs.entity.EntityMimicube;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 
-public class LayerMimicubeTexture extends RenderLayer<EntityMimicube, ModelMimicube> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/mimicube_outer.png");
+public class LayerMimicubeTexture extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityMimicube>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/mimicube_outer.png");
 
     public LayerMimicubeTexture(RenderMimicube render) {
         super(render);
     }
 
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntityMimicube entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-        VertexConsumer ivertexbuilder = bufferIn.getBuffer(RenderType.entityTranslucent(TEXTURE));
-        this.getParentModel().renderToBuffer(matrixStackIn, ivertexbuilder, packedLightIn, LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0.0F), -1);
+    @Override
+    public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+        if (AlexsMobsClientKeys.getLiving(state) == null) {
+            return;
+        }
+        int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+        collector.submitCustomGeometry(matrixStackIn, RenderTypes.entityTranslucent(TEXTURE), (pose, vc) -> {
+            PoseStack stack = new PoseStack();
+            stack.pushPose();
+            stack.last().set(pose);
+            getParentModel().renderCitadelToBuffer(stack, vc, packedLightIn, overlay, -1);
+            stack.popPose();
+        });
     }
 }

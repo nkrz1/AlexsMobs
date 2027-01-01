@@ -1,5 +1,8 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.client.particle.AMParticleRegistry;
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.effect.AMEffectRegistry;
@@ -29,11 +32,9 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -41,6 +42,7 @@ import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.neoforge.common.extensions.ValueInputExtension;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -49,16 +51,17 @@ import javax.annotation.Nullable;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class EntitySunbird extends Animal implements FlyingAnimal {
+public class EntitySunbird extends Animal {
 
     public static final Predicate<? super Entity> SCORCH_PRED = new com.google.common.base.Predicate<Entity>() {
         @Override
         public boolean apply(@Nullable Entity e) {
-            return e.isAlive() && e.getType().is(AMTagRegistry.SUNBIRD_SCORCH_TARGETS);
+            return e.isAlive() && e.getType().builtInRegistryHolder().is(AMTagRegistry.SUNBIRD_SCORCH_TARGETS);
         }
     };
     private static final EntityDataAccessor<Boolean> SCORCHING = SynchedEntityData.defineId(EntitySunbird.class, EntityDataSerializers.BOOLEAN);
@@ -84,15 +87,20 @@ public class EntitySunbird extends Animal implements FlyingAnimal {
         builder.define(SCORCHING, false);
     }
 
+    @Override
+    public boolean isFood(net.minecraft.world.item.ItemStack stack) {
+        return false;
+    }
+
     public static AttributeSupplier.Builder bakeAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 20.0D).add(Attributes.FOLLOW_RANGE, 64.0D).add(Attributes.ATTACK_DAMAGE, 2.0D).add(Attributes.MOVEMENT_SPEED, 1F);
     }
 
-    public static boolean canSunbirdSpawn(EntityType<? extends Mob> typeIn, LevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource randomIn) {
+    public static boolean canSunbirdSpawn(EntityType<? extends Mob> typeIn, LevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource randomIn) {
         return true;
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.sunbirdSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
@@ -106,11 +114,6 @@ public class EntitySunbird extends Animal implements FlyingAnimal {
 
     protected SoundEvent getDeathSound() {
         return AMSoundRegistry.SUNBIRD_HURT.get();
-    }
-
-    @Override
-    public boolean isFood(ItemStack stack) {
-        return false;
     }
 
     protected void registerGoals() {
@@ -134,19 +137,14 @@ public class EntitySunbird extends Animal implements FlyingAnimal {
     protected void checkFallDamage(double y, boolean onGroundIn, BlockState state, BlockPos pos) {
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        boolean prev = super.hurt(source, amount);
-        if (prev) {
-            if (source.getEntity() != null) {
-                if (source.getEntity() instanceof LivingEntity) {
-                    LivingEntity hurter = (LivingEntity) source.getEntity();
-                    if (hurter.hasEffect(AMEffectRegistry.SUNBIRD_BLESSING)) {
-                        hurter.removeEffect(AMEffectRegistry.SUNBIRD_BLESSING);
-                    }
-                    hurter.addEffect(new MobEffectInstance(AMEffectRegistry.SUNBIRD_CURSE, 600, 0));
-                }
+    @Override
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level, DamageSource source, float amount) {
+        boolean prev = super.hurtServer(level, source, amount);
+        if (prev && source.getEntity() instanceof LivingEntity hurter) {
+            if (hurter.hasEffect(AMEffectRegistry.SUNBIRD_BLESSING)) {
+                hurter.removeEffect(AMEffectRegistry.SUNBIRD_BLESSING);
             }
-            return prev;
+            hurter.addEffect(new MobEffectInstance(AMEffectRegistry.SUNBIRD_CURSE, 600, 0));
         }
         return prev;
     }
@@ -188,7 +186,7 @@ public class EntitySunbird extends Animal implements FlyingAnimal {
         prevScorchProgress = this.scorchProgress;
         float f2 = (float) -((float) this.getDeltaMovement().y * (double) Mth.RAD_TO_DEG);
         this.birdPitch = f2;
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             final float radius = 0.35F + random.nextFloat() * 3.5F;
             final float angle = (Maths.STARTING_ANGLE * ((random.nextBoolean() ? -85F : 85F) + this.yBodyRot));
             final float angleMotion = (Maths.STARTING_ANGLE * this.yBodyRot);
@@ -247,7 +245,7 @@ public class EntitySunbird extends Animal implements FlyingAnimal {
                 scorchProgress--;
         }
 
-        if (scorching && scorchProgress == 20F && !this.level().isClientSide) {
+        if (scorching && scorchProgress == 20F && !this.level().isClientSide()) {
             if(fullScorchTime > 30){
                 this.setScorching(false);
             }else if(fullScorchTime % 5 == 0){
@@ -277,19 +275,20 @@ public class EntitySunbird extends Animal implements FlyingAnimal {
     }
 
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        if (compound.contains("BeaconPosX")) {
-            int i = compound.getInt("BeaconPosX");
-            int j = compound.getInt("BeaconPosY");
-            int k = compound.getInt("BeaconPosZ");
+        Set<String> keys = ((ValueInputExtension) (Object) compound).keySet();
+        if (keys.contains("BeaconPosX")) {
+            int i = compound.getIntOr("BeaconPosX", 0);
+            int j = compound.getIntOr("BeaconPosY", 0);
+            int k = compound.getIntOr("BeaconPosZ", 0);
             this.beaconPos = new BlockPos(i, j, k);
         } else {
             this.beaconPos = null;
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         BlockPos blockpos = this.beaconPos;
         if (blockpos != null) {
@@ -327,7 +326,6 @@ public class EntitySunbird extends Animal implements FlyingAnimal {
         return te instanceof BeaconBlockEntity && !((BeaconBlockEntity) te).getBeamSections().isEmpty();
     }
 
-    @Override
     public boolean isFlying() {
         return true;
     }

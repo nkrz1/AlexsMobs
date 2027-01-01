@@ -10,10 +10,8 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-
 public class ParticleInvertDig extends SimpleAnimatedParticle {
 
     private final Entity creator;
@@ -30,7 +28,8 @@ public class ParticleInvertDig extends SimpleAnimatedParticle {
         this.creator = world.getEntity((int) creatorId);
     }
 
-    public int getLightColor(float p_189214_1_) {
+    @Override
+    public int getLightCoords(float partialTick) {
         return 240;
     }
 
@@ -56,8 +55,6 @@ public class ParticleInvertDig extends SimpleAnimatedParticle {
         }
         this.setSpriteFromAge(this.sprites);
     }
-
-    @OnlyIn(Dist.CLIENT)
     public static class Factory implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet spriteSet;
 
@@ -65,7 +62,8 @@ public class ParticleInvertDig extends SimpleAnimatedParticle {
             this.spriteSet = spriteSet;
         }
 
-        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        @Override
+        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource random) {
             ParticleInvertDig heartparticle = new ParticleInvertDig(worldIn, x, y, z, this.spriteSet, xSpeed);
             heartparticle.setSpriteFromAge(this.spriteSet);
             return heartparticle;

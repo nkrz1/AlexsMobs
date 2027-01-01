@@ -1,35 +1,54 @@
 package com.github.alexthe666.alexsmobs.block;
 
+import com.mojang.serialization.MapCodec;
+
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Tuple;
+import com.mojang.datafixers.util.Pair;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
+import javax.annotation.Nullable;
+
 import java.util.Queue;
 
+import static net.minecraft.world.level.block.state.BlockBehaviour.simpleCodec;
+
 public class BlockBananaSlugSlime extends HalfTransparentBlock {
+    public static final MapCodec<BlockBananaSlugSlime> CODEC = simpleCodec(BlockBananaSlugSlime::new);
 
     protected static final VoxelShape SHAPE = Block.box(1.0D, 1.0D, 1.0D, 15.0D, 15.0D, 15.0D);
     private static final int MAXIMUM_BLOCKS_DRAINED = 64;
     public static final int MAX_FLUID_SPREAD = 6;
 
-    public BlockBananaSlugSlime() {
-        super(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).speedFactor(0.4F).jumpFactor(0.5F).friction(0.8F).sound(SoundType.SLIME_BLOCK).noOcclusion());
+    public static BlockBehaviour.Properties defaultProperties() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).speedFactor(0.4F).jumpFactor(0.5F).friction(0.8F).sound(SoundType.SLIME_BLOCK).noOcclusion();
+    }
+
+    public BlockBananaSlugSlime(BlockBehaviour.Properties props) {
+        super(props);
+    }
+
+    @Override
+    public MapCodec<? extends HalfTransparentBlock> codec() {
+        return CODEC;
     }
 
     public VoxelShape getVisualShape(BlockState p_48735_, BlockGetter p_48736_, BlockPos p_48737_, CollisionContext p_48738_) {
@@ -41,9 +60,10 @@ public class BlockBananaSlugSlime extends HalfTransparentBlock {
         return SHAPE;
     }
 
-    public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+    @Override
+    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier insideBlockEffectApplier, boolean bl) {
         entity.setDeltaMovement(entity.getDeltaMovement().scale(0.8));
-        super.entityInside(state, level, pos, entity);
+        super.entityInside(state, level, pos, entity, insideBlockEffectApplier, bl);
     }
 
     @Override
@@ -71,9 +91,10 @@ public class BlockBananaSlugSlime extends HalfTransparentBlock {
         }
     }
 
-    public void neighborChanged(BlockState p_56801_, Level p_56802_, BlockPos p_56803_, Block p_56804_, BlockPos p_56805_, boolean p_56806_) {
+    @Override
+    public void neighborChanged(BlockState p_56801_, Level p_56802_, BlockPos p_56803_, Block p_56804_, @Nullable Orientation orientation, boolean p_56806_) {
         this.tryAbsorbWater(p_56802_, p_56803_);
-        super.neighborChanged(p_56801_, p_56802_, p_56803_, p_56804_, p_56805_, p_56806_);
+        super.neighborChanged(p_56801_, p_56802_, p_56803_, p_56804_, orientation, p_56806_);
     }
 
 
@@ -84,16 +105,16 @@ public class BlockBananaSlugSlime extends HalfTransparentBlock {
     }
 
     private boolean removeWaterBreadthFirstSearch(Level level, BlockPos pos) {
-        Queue<Tuple<BlockPos, Integer>> queue = Lists.newLinkedList();
-        queue.add(new Tuple<>(pos, 0));
+        Queue<Pair<BlockPos, Integer>> queue = Lists.newLinkedList();
+        queue.add(new Pair<>(pos, 0));
         int i = 0;
         int fullBlocks = 0;
         FluidState lastFluidState = null;
         while (!queue.isEmpty()) {
-            Tuple<BlockPos, Integer> tuple = queue.poll();
-            BlockPos blockpos = tuple.getA();
+            Pair<BlockPos, Integer> tuple = queue.poll();
+            BlockPos blockpos = tuple.getFirst();
             BlockState state = level.getBlockState(blockpos);
-            int j = tuple.getB();
+            int j = tuple.getSecond();
             if (!state.getFluidState().isEmpty()) {
                 fullBlocks++;
                 if (state.getBlock() instanceof BucketPickup) {
@@ -120,7 +141,7 @@ public class BlockBananaSlugSlime extends HalfTransparentBlock {
                     fullBlocks++;
                     level.setBlockAndUpdate(blockpos1, blockstate.setValue(BlockStateProperties.WATERLOGGED, false));
                     if (j < MAX_FLUID_SPREAD) {
-                        queue.add(new Tuple<>(blockpos1, j + 1));
+                        queue.add(new Pair<>(blockpos1, j + 1));
                     }
                 } else if (blockstate.getBlock() instanceof BucketPickup) {
                     if (!fluidstate.isEmpty()) {
@@ -133,7 +154,7 @@ public class BlockBananaSlugSlime extends HalfTransparentBlock {
                         level.setBlockAndUpdate(blockpos, AMBlockRegistry.CRYSTALIZED_BANANA_SLUG_MUCUS.get().defaultBlockState());
                     }
                     if (j < MAX_FLUID_SPREAD) {
-                        queue.add(new Tuple<>(blockpos1, j + 1));
+                        queue.add(new Pair<>(blockpos1, j + 1));
                     }
                 } else if (blockstate.getBlock() instanceof LiquidBlock) {
                     if (!fluidstate.isEmpty()) {
@@ -145,7 +166,7 @@ public class BlockBananaSlugSlime extends HalfTransparentBlock {
                         fullBlocks++;
                     }
                     if (j < MAX_FLUID_SPREAD) {
-                        queue.add(new Tuple<>(blockpos1, j + 1));
+                        queue.add(new Pair<>(blockpos1, j + 1));
                     }
                 }
             }

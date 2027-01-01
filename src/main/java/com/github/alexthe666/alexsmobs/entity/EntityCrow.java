@@ -1,15 +1,18 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.entity.ai.*;
 import com.github.alexthe666.alexsmobs.entity.util.Maths;
-import com.github.alexthe666.alexsmobs.message.MessageCrowDismount;
+import com.github.alexthe666.alexsmobs.network.MessageCrowDismount;
 import com.github.alexthe666.alexsmobs.misc.AMBlockPos;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import com.google.common.base.Predicate;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -42,8 +45,10 @@ import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -54,11 +59,11 @@ import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -89,7 +94,7 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
 
     protected EntityCrow(EntityType type, Level worldIn) {
         super(type, worldIn);
-        this.setPathfindingMalus(PathType.DANGER_FIRE, -1.0F);
+        this.setPathfindingMalus(PathType.FIRE, -1.0F);
         this.setPathfindingMalus(PathType.WATER, -1.0F);
         this.setPathfindingMalus(PathType.WATER_BORDER, 16.0F);
         this.setPathfindingMalus(PathType.COCOA, -1.0F);
@@ -124,15 +129,16 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
     }
 
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.crowSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
-    public static <T extends Mob> boolean canCrowSpawn(EntityType<EntityCrow> crow, LevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource random) {
+    public static <T extends Mob> boolean canCrowSpawn(EntityType<EntityCrow> crow, LevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
         return isBrightEnoughToSpawn(worldIn, pos);
     }
 
-    public boolean isAlliedTo(Entity entityIn) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
         if (this.isTame()) {
             LivingEntity livingentity = this.getOwner();
             if (entityIn == livingentity) {
@@ -146,7 +152,7 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
             }
         }
 
-        return super.isAlliedTo(entityIn);
+        return super.considersEntityAsAlly(entityIn);
     }
 
     private void switchNavigator(boolean onLand) {
@@ -172,23 +178,25 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
     protected void checkFallDamage(double y, boolean onGroundIn, BlockState state, BlockPos pos) {
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        if (this.isInvulnerableTo(source)) {
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (this.isInvulnerableTo(level, source)) {
             return false;
         } else {
             final Entity entity = source.getEntity();
             this.setOrderedToSit(false);
+            float amt = amount;
             if (entity != null && this.isTame() && !(entity instanceof Player) && !(entity instanceof AbstractArrow)) {
-                amount = (amount + 1.0F) / 4.0F;
+                amt = (amount + 1.0F) / 4.0F;
             }
 
-            if(this.isPassenger()){
+            if (this.isPassenger()) {
                 this.stopRiding();
             }
-            final boolean prev = super.hurt(source, amount);
+            final boolean prev = super.hurtServer(level, source, amt);
             if (prev) {
                 if (!this.getMainHandItem().isEmpty()) {
-                    this.spawnAtLocation(this.getMainHandItem().copy());
+                    this.spawnAtLocation(level, this.getMainHandItem().copy());
                     this.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                 }
             }
@@ -214,9 +222,14 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
                 this.yHeadRot = ((Player) riding).yHeadRot;
                 this.yRotO = ((Player) riding).yHeadRot;
                 this.setPos(riding.getX() + extraX, riding.getY() + extraY, riding.getZ() + extraZ);
-                if (!riding.isAlive() || boardingCooldown == 0 && riding.isShiftKeyDown() || ((Player) riding).isFallFlying() || this.getTarget() != null && this.getTarget().isAlive()) {
+                final boolean crouchDismount = boardingCooldown == 0 && riding.isShiftKeyDown();
+                if (!riding.isAlive() || crouchDismount || ((Player) riding).isFallFlying() || this.getTarget() != null && this.getTarget().isAlive()) {
+                    if (crouchDismount) {
+                        // Transition back to normal crow-follow behavior/animation after player crouch dismount.
+                        this.setFlying(true);
+                    }
                     this.removeVehicle();
-                    if (!this.level().isClientSide) {
+                    if (!this.level().isClientSide()) {
                         AlexsMobs.sendMSGToAll(new MessageCrowDismount(this.getId(), riding.getId()));
                     }
                 }
@@ -245,7 +258,9 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
         final ItemStack itemstack = player.getItemInHand(hand);
         final InteractionResult type = super.mobInteract(player, hand);
         if (!this.getMainHandItem().isEmpty() && type != InteractionResult.SUCCESS) {
-            this.spawnAtLocation(this.getMainHandItem().copy());
+            if (this.level() instanceof ServerLevel serverLevel) {
+                this.spawnAtLocation(serverLevel, this.getMainHandItem().copy());
+            }
             this.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             return InteractionResult.SUCCESS;
         } else {
@@ -261,22 +276,26 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
                 if (this.getCommand() == 4) {
                     this.setCommand(0);
                 }
-                if(this.getCommand() == 3){
-                    player.displayClientMessage(Component.translatable("entity.alexsmobs.crow.command_3", this.getName()), true);
-                }else{
-                    player.displayClientMessage(Component.translatable("entity.alexsmobs.all.command_" + this.getCommand(), this.getName()), true);
+                if (this.getCommand() == 3) {
+                    player.sendOverlayMessage(Component.translatable("entity.alexsmobs.crow.command_3", this.getName()));
+                } else {
+                    player.sendOverlayMessage(Component.translatable("entity.alexsmobs.all.command_" + this.getCommand(), this.getName()));
                 }
                 final boolean sit = this.getCommand() == 2;
                 this.setOrderedToSit(sit);
                 return InteractionResult.SUCCESS;
             }
-            return super.mobInteract(player, hand);
+            return type;
         }
     }
 
 
     public void tick() {
         super.tick();
+        if (this.isPassenger() && this.isFlying()) {
+            // Perched crows should not remain in wing-flap flight state.
+            this.setFlying(false);
+        }
         this.prevAttackProgress = attackProgress;
         prevFlyProgress = flyProgress;
         this.prevSitProgress = this.sitProgress;
@@ -302,7 +321,7 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
             fleePumpkinFlag--;
         }
 
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             final boolean isFlying = isFlying();
             if (isFlying && this.isLandNavigator) {
                 switchNavigator(false);
@@ -332,18 +351,24 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
                     if (getRandom().nextFloat() < 0.3F) {
                         this.setTame(true, true);
                         this.setCommand(1);
-                        this.setOwnerUUID(this.seedThrowerID);
-                        final Player player = level().getPlayerByUUID(seedThrowerID);
-                        if (player instanceof final ServerPlayer serverPlayer) {
-                            CriteriaTriggers.TAME_ANIMAL.trigger(serverPlayer, this);
+                        this.setOwnerReference(EntityReference.of(this.seedThrowerID));
+                        if (this.level() instanceof ServerLevel serverLevel) {
+                            final Player player = serverLevel.getPlayerInAnyDimension(this.seedThrowerID);
+                            if (player instanceof final ServerPlayer serverPlayer) {
+                                CriteriaTriggers.TAME_ANIMAL.trigger(serverPlayer, this);
+                            }
                         }
                         this.level().broadcastEntityEvent(this, (byte) 7);
                     } else {
                         this.level().broadcastEntityEvent(this, (byte) 6);
                     }
                 }
-                if (this.getMainHandItem().hasCraftingRemainingItem()) {
-                    this.spawnAtLocation(this.getMainHandItem().getCraftingRemainingItem());
+                ItemStackTemplate remainderTemplate = this.getMainHandItem().getItem().getCraftingRemainder();
+                if (remainderTemplate != null) {
+                    ItemStack remainder = remainderTemplate.create();
+                    if (!remainder.isEmpty() && this.level() instanceof ServerLevel serverLevel) {
+                        this.spawnAtLocation(serverLevel, remainder);
+                    }
                 }
                 this.getMainHandItem().shrink(1);
             }
@@ -390,8 +415,6 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
             }
         }
     }
-
-    @OnlyIn(Dist.CLIENT)
     public void handleEntityEvent(byte id) {
         if (id == 67) {
             for(int i = 0; i < 7; ++i) {
@@ -412,7 +435,8 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    @Override
+    protected void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         compound.putBoolean("Flying", this.isFlying());
         compound.putBoolean("MonkeySitting", this.isSitting());
@@ -437,13 +461,14 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
         super.travel(vec3d);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    @Override
+    protected void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        this.setFlying(compound.getBoolean("Flying"));
-        this.setOrderedToSit(compound.getBoolean("MonkeySitting"));
-        this.setCommand(compound.getInt("Command"));
-        if (compound.contains("PerchX") && compound.contains("PerchY") && compound.contains("PerchZ")) {
-            this.setPerchPos(new BlockPos(compound.getInt("PerchX"), compound.getInt("PerchY"), compound.getInt("PerchZ")));
+        this.setFlying(compound.getBooleanOr("Flying", false));
+        this.setOrderedToSit(compound.getBooleanOr("MonkeySitting", false));
+        this.setCommand(compound.getIntOr("Command", 0));
+        if (compound.getInt("PerchX").isPresent() && compound.getInt("PerchY").isPresent() && compound.getInt("PerchZ").isPresent()) {
+            this.setPerchPos(new BlockPos(compound.getIntOr("PerchX", 0), compound.getIntOr("PerchY", 0), compound.getIntOr("PerchZ", 0)));
         }
     }
 
@@ -485,14 +510,14 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return source.is(DamageTypes.IN_WALL)  || source.is(DamageTypes.FALL) || source.is(DamageTypes.CACTUS) || super.isInvulnerableTo(source);
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        return source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.FALL) || source.is(DamageTypes.CACTUS) || super.isInvulnerableTo(level, source);
     }
 
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverWorld, AgeableMob ageableEntity) {
-        return AMEntityRegistry.CROW.get().create(serverWorld);
+        return AMEntityRegistry.CROW.get().create(serverWorld, EntitySpawnReason.BREEDING);
     }
 
     public boolean isTargetBlocked(Vec3 target) {
@@ -604,8 +629,8 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
     public void onGetItem(ItemEntity e) {
         final ItemStack duplicate = e.getItem().copy();
         duplicate.setCount(1);
-        if (!this.getItemInHand(InteractionHand.MAIN_HAND).isEmpty() && !this.level().isClientSide) {
-            this.spawnAtLocation(this.getItemInHand(InteractionHand.MAIN_HAND), 0.0F);
+        if (!this.getItemInHand(InteractionHand.MAIN_HAND).isEmpty() && this.level() instanceof ServerLevel serverLevel) {
+            this.spawnAtLocation(serverLevel, this.getItemInHand(InteractionHand.MAIN_HAND), 0.0F);
         }
         this.setItemInHand(InteractionHand.MAIN_HAND, duplicate);
         Entity itemThrower = e.getOwner();
@@ -759,7 +784,7 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
             this.targetEntitySelector = new Predicate<Entity>() {
                 @Override
                 public boolean apply(@Nullable Entity e) {
-                    return e.isAlive() && e.getType().is(AMTagRegistry.SCATTERS_CROWS) || e instanceof Player && !((Player) e).isCreative();
+                    return e.isAlive() && e.getType().builtInRegistryHolder().is(AMTagRegistry.SCATTERS_CROWS) || e instanceof Player && !((Player) e).isCreative();
                 }
             };
         }
@@ -1015,7 +1040,8 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
                     BlockPos hangingPosition = e.getPos().relative(e.getDirection().getOpposite());
                     BlockEntity entity = e.level().getBlockEntity(hangingPosition);
                     if(entity != null){
-                        IItemHandler handler = e.level().getCapability(Capabilities.ItemHandler.BLOCK, hangingPosition, e.getDirection().getOpposite());
+                        ResourceHandler<ItemResource> resourceHandler = e.level().getCapability(Capabilities.Item.BLOCK, hangingPosition, e.getDirection());
+                        IItemHandler handler = resourceHandler != null ? IItemHandler.of(resourceHandler) : null;
                         if(handler != null){
                             return ItemStack.isSameItem(e.getItem(), EntityCrow.this.getMainHandItem());
                         }
@@ -1088,7 +1114,8 @@ public class EntityCrow extends TamableAnimal implements ITargetsDroppedItems {
                         final BlockPos hangingPosition = targetEntity.getPos().relative(targetEntity.getDirection().getOpposite());
                         final BlockEntity entity = targetEntity.level().getBlockEntity(hangingPosition);
                         final Direction deposit = targetEntity.getDirection();
-                        final IItemHandler handler = targetEntity.level().getCapability(Capabilities.ItemHandler.BLOCK, hangingPosition, deposit);
+                        ResourceHandler<ItemResource> resourceHandler = targetEntity.level().getCapability(Capabilities.Item.BLOCK, hangingPosition, deposit);
+                        IItemHandler handler = resourceHandler != null ? IItemHandler.of(resourceHandler) : null;
                         if(handler != null && cooldown == 0) {
                             ItemStack duplicate = EntityCrow.this.getItemInHand(InteractionHand.MAIN_HAND).copy();
                             ItemStack insertSimulate = ItemHandlerHelper.insertItem(handler, duplicate, true);

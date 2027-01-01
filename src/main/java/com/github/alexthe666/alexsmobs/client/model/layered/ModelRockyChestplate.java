@@ -4,8 +4,6 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.world.entity.LivingEntity;
-
 public class ModelRockyChestplate extends HumanoidModel{
     private final ModelPart Body;
     private final ModelPart LeftArm;
@@ -36,10 +34,5 @@ public class ModelRockyChestplate extends HumanoidModel{
                 .texOffs(0, 39).mirror().addBox(-7.0F, -7.1F, -1.1F, 7.0F, 6.0F, 4.0F, deformation).mirror(false), PartPose.offset(1.0F, 2.0F, 0.0F));
 
         return LayerDefinition.create(meshdefinition, 64, 64);
-    }
-
-    @Override
-    public void setupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-
     }
 }

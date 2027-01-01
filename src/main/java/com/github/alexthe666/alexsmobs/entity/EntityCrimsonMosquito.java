@@ -1,27 +1,29 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.effect.AMEffectRegistry;
 import com.github.alexthe666.alexsmobs.entity.ai.EntityAINearestTarget3D;
 import com.github.alexthe666.alexsmobs.entity.util.Maths;
 import com.github.alexthe666.alexsmobs.item.AMItemRegistry;
-import com.github.alexthe666.alexsmobs.message.MessageMosquitoDismount;
-import com.github.alexthe666.alexsmobs.message.MessageMosquitoMountPlayer;
+import com.github.alexthe666.alexsmobs.network.MessageMosquitoDismount;
+import com.github.alexthe666.alexsmobs.network.MessageMosquitoMountPlayer;
 import com.github.alexthe666.alexsmobs.misc.AMAdvancementTriggerRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMBlockPos;
+import com.github.alexthe666.alexsmobs.misc.AMLoot;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -46,6 +48,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -53,12 +56,11 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.pathfinder.PathType;
-import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
@@ -66,9 +68,9 @@ import java.util.function.Predicate;
 
 public class EntityCrimsonMosquito extends Monster {
 
-    public static final ResourceKey<LootTable> FULL_LOOT = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath("alexsmobs", "entities/crimson_mosquito_full"));
-    public static final ResourceKey<LootTable> FROM_FLY_LOOT = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath("alexsmobs", "entities/crimson_mosquito_fly"));
-    public static final ResourceKey<LootTable> FROM_FLY_FULL_LOOT = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath("alexsmobs", "entities/crimson_mosquito_fly_full"));
+    public static final Identifier FULL_LOOT = Identifier.fromNamespaceAndPath("alexsmobs", "entities/crimson_mosquito_full");
+    public static final Identifier FROM_FLY_LOOT = Identifier.fromNamespaceAndPath("alexsmobs", "entities/crimson_mosquito_fly");
+    public static final Identifier FROM_FLY_FULL_LOOT = Identifier.fromNamespaceAndPath("alexsmobs", "entities/crimson_mosquito_fly_full");
     protected static final EntityDimensions FLIGHT_SIZE = EntityDimensions.fixed(1.2F, 1.8F);
     private static final EntityDataAccessor<Boolean> FLYING = SynchedEntityData.defineId(EntityCrimsonMosquito.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> SHOOTING = SynchedEntityData.defineId(EntityCrimsonMosquito.class, EntityDataSerializers.BOOLEAN);
@@ -105,8 +107,7 @@ public class EntityCrimsonMosquito extends Monster {
         this.moveControl = new EntityCrimsonMosquito.MoveHelperController(this);
         this.setPathfindingMalus(PathType.WATER, -1.0F);
         this.setPathfindingMalus(PathType.LAVA, 0.0F);
-        this.setPathfindingMalus(PathType.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(PathType.DAMAGE_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.FIRE, 0.0F);
     }
 
     public boolean hasLuringLaviathan() {
@@ -119,7 +120,14 @@ public class EntityCrimsonMosquito extends Monster {
         this.setMosquitoScale(0.2F);
         this.setFromFly(true);
         for (int j = 0; j < 4; ++j) {
-            this.level().addParticle(net.minecraft.core.particles.ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 1.0F, 0.0F, 0.0F), this.getX() + this.random.nextDouble() / 2.0D, this.getY(0.5D), this.getZ() + this.random.nextDouble() / 2.0D, 0, 0, 0);
+            // In 1.21, ENTITY_EFFECT particle uses ColorParticleOption
+            this.level().addParticle(
+                net.minecraft.core.particles.ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 1.0F, 0.0F, 0.0F),
+                this.getX() + this.getRandom().nextDouble() / 2.0D,
+                this.getY(0.5D),
+                this.getZ() + this.getRandom().nextDouble() / 2.0D,
+                0, 0, 0
+            );
         }
     }
 
@@ -131,7 +139,7 @@ public class EntityCrimsonMosquito extends Monster {
         return AMSoundRegistry.MOSQUITO_DIE.get();
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.crimsonMosquitoSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
@@ -139,12 +147,15 @@ public class EntityCrimsonMosquito extends Monster {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 10.0D).add(Attributes.FOLLOW_RANGE, 32.0D).add(Attributes.ARMOR, 0.0D).add(Attributes.ATTACK_DAMAGE, 5.0D).add(Attributes.MOVEMENT_SPEED, 0.25F);
     }
 
-    @Nullable
-    protected ResourceKey<LootTable> getDefaultLootTable() {
+    @Override
+    protected void dropFromLootTable(ServerLevel level, DamageSource source, boolean playerKilled) {
         if (this.getBloodLevel() > 0) {
-            return this.isFromFly() ? FROM_FLY_FULL_LOOT : FULL_LOOT;
+            this.dropFromLootTable(level, source, playerKilled, AMLoot.of(this.isFromFly() ? FROM_FLY_FULL_LOOT : FULL_LOOT));
+        } else if (this.isFromFly()) {
+            this.dropFromLootTable(level, source, playerKilled, AMLoot.of(FROM_FLY_LOOT));
+        } else {
+            super.dropFromLootTable(level, source, playerKilled);
         }
-        return this.isFromFly() ? FROM_FLY_LOOT : super.getDefaultLootTable();
     }
 
     @Override
@@ -164,14 +175,15 @@ public class EntityCrimsonMosquito extends Monster {
         this.goalSelector.addGoal(3, new AvoidEntityGoal(this, EntityTriops.class, 16, 1.3D, 1.0D));
     }
 
-    public static boolean canMosquitoSpawn(EntityType<? extends Mob> typeIn, ServerLevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource randomIn) {
+    public static boolean canMosquitoSpawn(EntityType<? extends Mob> typeIn, ServerLevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource randomIn) {
         BlockPos blockpos = pos.below();
         boolean spawnBlock = worldIn.getBlockState(blockpos).canOcclude();
-        return reason == MobSpawnType.SPAWNER || spawnBlock && worldIn.getBlockState(blockpos).isValidSpawn(worldIn, blockpos, typeIn) && isDarkEnoughToSpawn(worldIn, pos, randomIn) && checkMobSpawnRules(AMEntityRegistry.CRIMSON_MOSQUITO.get(), worldIn, reason, pos, randomIn);
+        return reason == EntitySpawnReason.SPAWNER || spawnBlock && worldIn.getBlockState(blockpos).isValidSpawn(worldIn, blockpos, typeIn) && isDarkEnoughToSpawn(worldIn, pos, randomIn) && checkMobSpawnRules(AMEntityRegistry.CRIMSON_MOSQUITO.get(), worldIn, reason, pos, randomIn);
     }
 
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    @Override
+    protected void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         compound.putInt("FlightTicks", this.flightTicks);
         compound.putInt("SickTicks", this.sickTicks);
@@ -182,15 +194,16 @@ public class EntityCrimsonMosquito extends Monster {
         compound.putBoolean("Sick", this.isSick());
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    @Override
+    protected void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        this.flightTicks = compound.getInt("FlightTicks");
-        this.sickTicks = compound.getInt("SickTicks");
-        this.setMosquitoScale(compound.getFloat("MosquitoScale"));
-        this.setFlying(compound.getBoolean("Flying"));
-        this.setShrink(compound.getBoolean("Shrinking"));
-        this.setFromFly(compound.getBoolean("IsFromFly"));
-        this.setSick(compound.getBoolean("Sick"));
+        this.flightTicks = compound.getIntOr("FlightTicks", 0);
+        this.sickTicks = compound.getIntOr("SickTicks", 0);
+        this.setMosquitoScale(compound.getFloatOr("MosquitoScale", 0.0F));
+        this.setFlying(compound.getBooleanOr("Flying", false));
+        this.setShrink(compound.getBooleanOr("Shrinking", false));
+        this.setFromFly(compound.getBooleanOr("IsFromFly", false));
+        this.setSick(compound.getBooleanOr("Sick", false));
     }
 
     private void spit(LivingEntity target) {
@@ -205,7 +218,7 @@ public class EntityCrimsonMosquito extends Monster {
         llamaspitentity.shoot(d0, d1 + (double) f, d2, 1.5F, 10.0F);
         if (!this.isSilent()) {
             this.gameEvent(GameEvent.PROJECTILE_SHOOT);
-            this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.LLAMA_SPIT, this.getSoundSource(), 1.0F, 1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.2F);
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.LLAMA_SPIT, this.getSoundSource(), 1.0F, 1.0F + (this.getRandom().nextFloat() - this.getRandom().nextFloat()) * 0.2F);
         }
         if (this.getBloodLevel() > 0) {
             this.setBloodLevel(this.getBloodLevel() - 1);
@@ -214,18 +227,19 @@ public class EntityCrimsonMosquito extends Monster {
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return source.is(DamageTypes.FALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.LAVA) || source.is(DamageTypeTags.IS_FIRE) || super.isInvulnerableTo(source);
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        return source.is(DamageTypes.FALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.LAVA) || source.is(DamageTypeTags.IS_FIRE) || super.isInvulnerableTo(level, source);
     }
 
-    public boolean hurt(DamageSource source, float amount) {
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
         if (source.getEntity() != null && this.getRootVehicle() == source.getEntity().getRootVehicle()) {
-            return super.hurt(source, amount * 0.333F);
+            return super.hurtServer(level, source, amount * 0.333F);
         }
         if (flightTicks < 0) {
             flightTicks = 0;
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(level, source, amount);
     }
 
     public void rideTick() {
@@ -250,10 +264,10 @@ public class EntityCrimsonMosquito extends Monster {
                     if (!mount.isAlive() || mount instanceof Player && ((Player) mount).isCreative()) {
                         this.removeVehicle();
                     }
-                    if (!this.level().isClientSide) {
+                    if (!this.level().isClientSide()) {
                         if (drinkTime % 20 == 0 && this.isAlive()) {
                             final boolean mungus = AMConfig.warpedMoscoTransformation && mount instanceof EntityMungus && ((EntityMungus) mount).isWarpedMoscoReady();
-                            if (mount.hurt(this.damageSources().mobAttack(this), mungus ? 7F : 2.0F)) {
+                            if (livingEntity.hurtServer((ServerLevel) this.level(), this.damageSources().mobAttack(this), mungus ? 7F : 2.0F)) {
                                 if (mungus) {
                                     ((EntityMungus) mount).disableExplosion();
                                 }
@@ -266,10 +280,10 @@ public class EntityCrimsonMosquito extends Monster {
                                     }
                                     this.setSick(true);
                                     this.setFlying(false);
-                                    flightTicks = -150 - random.nextInt(200);
+                                    flightTicks = -150 - this.getRandom().nextInt(200);
                                 }
                                 this.gameEvent(GameEvent.EAT);
-                                this.playSound(SoundEvents.HONEY_DRINK, this.getSoundVolume(), this.getVoicePitch());
+                                this.playSound(SoundEvents.HONEY_DRINK.value(), this.getSoundVolume(), this.getVoicePitch());
                                 this.setBloodLevel(this.getBloodLevel() + 1);
                                 if (this.getBloodLevel() > 3) {
                                     this.removeVehicle();
@@ -281,7 +295,7 @@ public class EntityCrimsonMosquito extends Monster {
                         }
 
                         if (drinkTime > 81) {
-                            drinkTime = -20 - random.nextInt(20);
+                            drinkTime = -20 - this.getRandom().nextInt(20);
                             this.removeVehicle();
                             AlexsMobs.sendMSGToAll(new MessageMosquitoDismount(this.getId(), mount.getId()));
                             this.setFlying(false);
@@ -402,7 +416,7 @@ public class EntityCrimsonMosquito extends Monster {
                 flyProgress--;
         }
 
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.isPassenger())
                 this.setFlying(false);
 
@@ -436,7 +450,7 @@ public class EntityCrimsonMosquito extends Monster {
                     if(this.isPassenger()){
                         this.stopRiding();
                     }
-                    if(fleePos == null || fleePos.distanceTo(this.position()) < 3 || random.nextInt(40) == 0){
+                    if(fleePos == null || fleePos.distanceTo(this.position()) < 3 || this.getRandom().nextInt(40) == 0){
                         Vec3 vec = LandRandomPos.getPosAway(this, 8, 4, fleeing.position());
                         if(vec != null){
                             fleePos = vec;
@@ -463,22 +477,22 @@ public class EntityCrimsonMosquito extends Monster {
                 }
             }
         }
-        if (this.flyProgress == 0 && random.nextInt(200) == 0) {
-            randomWingFlapTick = 5 + random.nextInt(15);
+        if (this.flyProgress == 0 && this.getRandom().nextInt(200) == 0) {
+            randomWingFlapTick = 5 + this.getRandom().nextInt(15);
         }
         if (randomWingFlapTick > 0) {
             randomWingFlapTick--;
         }
-        if (!this.level().isClientSide && onGround() && !this.isFlying() && (flightTicks >= 0 && random.nextInt(5) == 0 || this.getTarget() != null)) {
+        if (!this.level().isClientSide() && onGround() && !this.isFlying() && (flightTicks >= 0 && this.getRandom().nextInt(5) == 0 || this.getTarget() != null)) {
             this.setFlying(true);
-            this.setDeltaMovement(this.getDeltaMovement().add((this.random.nextFloat() * 2.0F - 1.0F) * 0.2F, 0.5D, (this.random.nextFloat() * 2.0F - 1.0F) * 0.2F));
+            this.setDeltaMovement(this.getDeltaMovement().add((this.getRandom().nextFloat() * 2.0F - 1.0F) * 0.2F, 0.5D, (this.getRandom().nextFloat() * 2.0F - 1.0F) * 0.2F));
             this.setOnGround(false);
-            this.hasImpulse = true;
+            this.needsSync = true;
         }
         if (flightTicks < 0) {
             flightTicks++;
         }
-        if (!this.level().isClientSide && isFlying()) {
+        if (!this.level().isClientSide() && isFlying()) {
             flightTicks++;
             if (flightTicks > 200 && (this.getTarget() == null || !this.getTarget().isAlive())) {
                 BlockPos above = this.getGroundPosition(this.blockPosition().above());
@@ -486,7 +500,7 @@ public class EntityCrimsonMosquito extends Monster {
                     this.getDeltaMovement().add(0, -0.2D, 0);
                     if (this.onGround()) {
                         this.setFlying(false);
-                        flightTicks = -150 - random.nextInt(200);
+                        flightTicks = -150 - this.getRandom().nextInt(200);
                     }
                 }
             }
@@ -501,7 +515,7 @@ public class EntityCrimsonMosquito extends Monster {
                 this.setMosquitoScale(this.getMosquitoScale() + 0.05F);
             }
         }
-        if (!this.level().isClientSide && shootingTicks > 0) {
+        if (!this.level().isClientSide() && shootingTicks > 0) {
             shootingTicks--;
             if (shootingTicks == 0) {
                 if (this.getTarget() != null && this.getBloodLevel() > 0) {
@@ -512,7 +526,7 @@ public class EntityCrimsonMosquito extends Monster {
         }
         if (isFlying()) {
             if (loopSoundTick == 0) {
-                this.gameEvent(GameEvent.ENTITY_ACTION);
+                this.gameEvent(GameEvent.ENTITY_INTERACT);
                 this.playSound(AMSoundRegistry.MOSQUITO_LOOP.get(), this.getSoundVolume(), this.getVoicePitch());
             }
             loopSoundTick++;
@@ -541,15 +555,16 @@ public class EntityCrimsonMosquito extends Monster {
                 this.setShrink(false);
                 this.setMosquitoScale(this.getMosquitoScale() + 0.015F);
                 if (sickTicks > 160) {
-                    EntityWarpedMosco mosco = AMEntityRegistry.WARPED_MOSCO.get().create(level());
+                    EntityWarpedMosco mosco = AMEntityRegistry.WARPED_MOSCO.get().create(this.level(), EntitySpawnReason.CONVERSION);
                     mosco.copyPosition(this);
-                    if (!this.level().isClientSide) {
-                        mosco.finalizeSpawn((ServerLevelAccessor) level(), level().getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.CONVERSION, null);
+                    if (!this.level().isClientSide()) {
+                        ServerLevel serverLevel = (ServerLevel) this.level();
+                        mosco.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), EntitySpawnReason.CONVERSION, null);
                     }
 
-                    if (!this.level().isClientSide) {
+                    if (!this.level().isClientSide()) {
                         this.level().broadcastEntityEvent(this, (byte) 79);
-                        level().addFreshEntity(mosco);
+                        this.level().addFreshEntity(mosco);
                     }
                     this.remove(RemovalReason.DISCARDED);
 
@@ -557,15 +572,13 @@ public class EntityCrimsonMosquito extends Monster {
             }
         }
     }
-
-    @OnlyIn(Dist.CLIENT)
     public void handleEntityEvent(byte id) {
         if (id == 79) {
             for (int i = 0; i < 27; ++i) {
-                double d0 = this.random.nextGaussian() * 0.02D;
-                double d1 = this.random.nextGaussian() * 0.02D;
-                double d2 = this.random.nextGaussian() * 0.02D;
-                this.level().addParticle(ParticleTypes.EXPLOSION, this.getRandomX(1.6D), this.getY() + random.nextFloat() * 3.4F, this.getRandomZ(1.6D), d0, d1, d2);
+                double d0 = this.getRandom().nextGaussian() * 0.02D;
+                double d1 = this.getRandom().nextGaussian() * 0.02D;
+                double d2 = this.getRandom().nextGaussian() * 0.02D;
+                this.level().addParticle(ParticleTypes.EXPLOSION, this.getRandomX(1.6D), this.getY() + this.getRandom().nextFloat() * 3.4F, this.getRandomZ(1.6D), d0, d1, d2);
             }
         } else {
             super.handleEntityEvent(id);
@@ -580,9 +593,7 @@ public class EntityCrimsonMosquito extends Monster {
     protected void checkFallDamage(double y, boolean onGroundIn, BlockState state, BlockPos pos) {
     }
 
-    public EntityDimensions getDefaultDimensions(Pose poseIn) {
-        return isFlying() ? FLIGHT_SIZE : super.getDefaultDimensions(poseIn);
-    }
+    // getDimensions is now final in 1.21, removed override
 
     public void travel(Vec3 vec3d) {
         if (this.onGround() && !this.isFlying()) {
@@ -599,7 +610,13 @@ public class EntityCrimsonMosquito extends Monster {
         Item item = itemstack.getItem();
         InteractionResult type = super.mobInteract(player, hand);
         if (item == AMItemRegistry.WARPED_MIXTURE.get() && !this.isSick()) {
-            this.spawnAtLocation(item.getCraftingRemainingItem(itemstack));
+            ItemStackTemplate remainderTemplate = item.getCraftingRemainder();
+            if (remainderTemplate != null) {
+                ItemStack remainder = remainderTemplate.create();
+                if (!remainder.isEmpty()) {
+                    this.spawnAtLocation((ServerLevel) this.level(), remainder);
+                }
+            }
             if (!player.isCreative()) {
                 itemstack.shrink(1);
             }
@@ -615,7 +632,7 @@ public class EntityCrimsonMosquito extends Monster {
     }
 
     private BlockPos getGroundPosition(BlockPos radialPos) {
-        while (radialPos.getY() > 1 && level().isEmptyBlock(radialPos)) {
+        while (radialPos.getY() > 1 && this.level().getBlockState(radialPos).isAir()) {
             radialPos = radialPos.below();
         }
         return radialPos;
@@ -790,8 +807,8 @@ public class EntityCrimsonMosquito extends Monster {
             if (parentEntity.getTarget() != null) {
                 this.parentEntity.getMoveControl().setWantedPosition(parentEntity.getTarget().getX(), parentEntity.getTarget().getY(), parentEntity.getTarget().getZ(), 1.0D);
                 if (parentEntity.getBoundingBox().inflate(0.3F, 0.3F, 0.3F).intersects(parentEntity.getTarget().getBoundingBox()) && !isBittenByMosquito(parentEntity.getTarget()) && parentEntity.drinkTime == 0) {
-                    parentEntity.startRiding(parentEntity.getTarget(), true);
-                    if (!parentEntity.level().isClientSide) {
+                    parentEntity.startRiding(parentEntity.getTarget(), true, false);
+                    if (!parentEntity.level().isClientSide()) {
                         AlexsMobs.sendMSGToAll(new MessageMosquitoMountPlayer(parentEntity.getId(), parentEntity.getTarget().getId()));
                     }
                 }
@@ -866,7 +883,7 @@ public class EntityCrimsonMosquito extends Monster {
     }
 
     public boolean isNonMungusWarpedTrigger(Entity entity) {
-        final ResourceLocation mobtype = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        final Identifier mobtype = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         return mobtype != null && !AMConfig.warpedMoscoMobTriggers.isEmpty() && AMConfig.warpedMoscoMobTriggers.contains(mobtype.toString());
     }
 

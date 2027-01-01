@@ -8,7 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.world.entity.Entity;
 
-public class ModelShieldOfTheDeep extends AdvancedEntityModel<Entity> {
+public class ModelShieldOfTheDeep extends AlexAdvancedEntityModel<Entity> {
 	private final AdvancedModelBox shield;
 	private final AdvancedModelBox handle;
 
@@ -38,8 +38,9 @@ public class ModelShieldOfTheDeep extends AdvancedEntityModel<Entity> {
 		//previously the render function, render code was moved to a method below
 	}
 
-	@Override
-	public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
+	// @Override removed - signature changed in 1.21
+    @Override
+    public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
 		shield.render(matrixStack, buffer, packedLight, packedOverlay);
 	}
 

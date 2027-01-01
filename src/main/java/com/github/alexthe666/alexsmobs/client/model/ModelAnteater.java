@@ -10,7 +10,7 @@ import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-public class ModelAnteater extends AdvancedEntityModel<EntityAnteater> {
+public class ModelAnteater extends AlexAdvancedEntityModel<EntityAnteater> {
 
     public final AdvancedModelBox root;
     public final AdvancedModelBox body;
@@ -220,6 +220,7 @@ public class ModelAnteater extends AdvancedEntityModel<EntityAnteater> {
         return ImmutableList.of(root, body, tail, head, left_ear, right_ear, left_arm, right_arm, left_leg, right_leg, left_claws, right_claws, snout, tongue1, tongue2);
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
         if (this.young) {
@@ -230,7 +231,7 @@ public class ModelAnteater extends AdvancedEntityModel<EntityAnteater> {
             matrixStackIn.scale(0.5F, 0.5F, 0.5F);
             matrixStackIn.translate(0.0D, 1.5D, 0D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+                p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
             });
             matrixStackIn.popPose();
             this.head.setScale(1F, 1F, 1F);
@@ -238,7 +239,7 @@ public class ModelAnteater extends AdvancedEntityModel<EntityAnteater> {
             this.head.setScale(1F, 1F, 1F);
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+                p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
             });
             matrixStackIn.popPose();
         }

@@ -1,44 +1,58 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelDropBear;
 import com.github.alexthe666.alexsmobs.entity.EntityDropBear;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 
-public class RenderDropBear extends MobRenderer<EntityDropBear, ModelDropBear> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/dropbear.png");
-    private static final ResourceLocation TEXTURE_EYES = ResourceLocation.parse("alexsmobs:textures/entity/dropbear_eyes.png");
+public class RenderDropBear extends MobRenderer<EntityDropBear, LivingEntityRenderState, CitadelEntityModelBridge<EntityDropBear>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/dropbear.png");
+    private static final Identifier TEXTURE_EYES = Identifier.parse("alexsmobs:textures/entity/dropbear_eyes.png");
 
     public RenderDropBear(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelDropBear(), 0.7F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelDropBear()), 0.7F);
         this.addLayer(new EyeLayer(this));
     }
 
-    protected void scale(EntityDropBear entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+    }
 
-    public ResourceLocation getTextureLocation(EntityDropBear entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 
-    static class EyeLayer extends RenderLayer<EntityDropBear, ModelDropBear> {
+    static class EyeLayer extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityDropBear>> {
 
         public EyeLayer(RenderDropBear render) {
             super(render);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntityDropBear entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            VertexConsumer ivertexbuilder = bufferIn.getBuffer(RenderType.eyes(TEXTURE_EYES));
-            this.getParentModel().renderToBuffer(matrixStackIn, ivertexbuilder, packedLightIn, LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0.0F), -1);
-
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntityDropBear entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntityDropBear d ? d : null;
+            if (entitylivingbaseIn == null) {
+                return;
+            }
+            this.getParentModel().setupAnim(state);
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+            collector.submitCustomGeometry(matrixStackIn, RenderTypes.eyes(TEXTURE_EYES), (pose, ivertexbuilder) ->
+                this.getParentModel().renderCitadelToBuffer(pose, ivertexbuilder, packedLightIn, overlay, -1)
+            );
         }
     }
 }

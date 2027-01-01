@@ -11,7 +11,7 @@ import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-public class ModelFarseer extends AdvancedEntityModel<EntityFarseer> {
+public class ModelFarseer extends AlexAdvancedEntityModel<EntityFarseer> {
     public final AdvancedModelBox eye;
     private final AdvancedModelBox root;
     private final AdvancedModelBox bodyCube1;

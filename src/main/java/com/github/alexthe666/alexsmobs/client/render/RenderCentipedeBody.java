@@ -1,32 +1,51 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelCaveCentipede;
 import com.github.alexthe666.alexsmobs.entity.EntityCentipedeBody;
-import com.github.alexthe666.citadel.client.model.AdvancedEntityModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Pose;
 
-public class RenderCentipedeBody extends MobRenderer<EntityCentipedeBody, AdvancedEntityModel<EntityCentipedeBody>> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/cave_centipede.png");
+public class RenderCentipedeBody extends MobRenderer<EntityCentipedeBody, LivingEntityRenderState, CitadelEntityModelBridge<EntityCentipedeBody>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/cave_centipede.png");
 
     public RenderCentipedeBody(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelCaveCentipede<>(1), 0.5F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelCaveCentipede<>(1)), 0.5F);
     }
 
-    protected float getFlipDegrees(EntityCentipedeBody centipede) {
+    @Override
+    protected float getFlipDegrees() {
         return 180.0F;
     }
 
     @Override
-    protected void setupRotations(EntityCentipedeBody entity, PoseStack stack, float pitchIn, float yawIn, float partialTickTime, float tickDelta) {
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
+    }
+
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
+        return TEXTURE;
+    }
+
+    @Override
+    protected void setupRotations(LivingEntityRenderState state, PoseStack stack, float ageInTicks, float rotationYaw) {
+        EntityCentipedeBody entity = AlexsMobsClientKeys.getLiving(state) instanceof EntityCentipedeBody b ? b : null;
+        if (entity == null) {
+            super.setupRotations(state, stack, ageInTicks, rotationYaw);
+            return;
+        }
+        float partialTickTime = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float newYaw = entity.yHeadRot;
-        if (this.isShaking(entity)) {
+        if (this.isShaking(state)) {
             newYaw += (float) (Math.cos((double) entity.tickCount * 3.25D) * Math.PI * (double) 0.4F);
         }
 
@@ -43,7 +62,7 @@ public class RenderCentipedeBody extends MobRenderer<EntityCentipedeBody, Advanc
                 f = 1.0F;
             }
             stack.translate(0, f * 1.15F, 0);
-            stack.mulPose(Axis.ZP.rotationDegrees(f * this.getFlipDegrees(entity)));
+            stack.mulPose(Axis.ZP.rotationDegrees(f * this.getFlipDegrees()));
         } else if (entity.hasCustomName()) {
             String s = ChatFormatting.stripFormatting(entity.getName().getString());
             if (("Dinnerbone".equals(s) || "Grumm".equals(s))) {
@@ -51,9 +70,5 @@ public class RenderCentipedeBody extends MobRenderer<EntityCentipedeBody, Advanc
                 stack.mulPose(Axis.ZP.rotationDegrees(180.0F));
             }
         }
-    }
-
-        public ResourceLocation getTextureLocation(EntityCentipedeBody entity) {
-        return TEXTURE;
     }
 }

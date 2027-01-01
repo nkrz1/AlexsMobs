@@ -1,40 +1,48 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelBlueJay;
 import com.github.alexthe666.alexsmobs.client.model.ModelRaccoon;
 import com.github.alexthe666.alexsmobs.entity.EntityBlueJay;
 import com.github.alexthe666.alexsmobs.entity.EntityRaccoon;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
-public class RenderBlueJay extends MobRenderer<EntityBlueJay, ModelBlueJay> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/blue_jay.png");
-    private static final ResourceLocation TEXTURE_SHINY = ResourceLocation
-            .parse("alexsmobs:textures/entity/blue_jay_shiny.png");
+public class RenderBlueJay extends MobRenderer<EntityBlueJay, LivingEntityRenderState, CitadelEntityModelBridge<EntityBlueJay>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/blue_jay.png");
+    private static final Identifier TEXTURE_SHINY = Identifier.parse("alexsmobs:textures/entity/blue_jay_shiny.png");
 
     public RenderBlueJay(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelBlueJay(), 0.2F);
-        this.addLayer(new LayerShiny());
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelBlueJay()), 0.2F);
+        this.addLayer(new LayerShiny(this));
     }
 
-    protected void scale(EntityBlueJay mob, PoseStack matrixStackIn, float partialTicks) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
+    }
+
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+        EntityBlueJay mob = AlexsMobsClientKeys.getLiving(state) instanceof EntityBlueJay b ? b : null;
+        if (mob == null) {
+            return;
+        }
+        float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         matrixStackIn.scale(0.9F, 0.9F, 0.9F);
         if (mob.isPassenger() && mob.getVehicle() != null) {
             if (mob.getVehicle() instanceof EntityRaccoon entityRaccoon) {
-                EntityRenderer raccoonRenderer = Minecraft.getInstance().getEntityRenderDispatcher()
-                        .getRenderer(entityRaccoon);
-                if (raccoonRenderer instanceof LivingEntityRenderer
-                        && ((LivingEntityRenderer) raccoonRenderer).getModel() instanceof ModelRaccoon raccoonModel) {
+                if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entityRaccoon) instanceof RenderRaccoon raccoonRenderer) {
+                    ModelRaccoon raccoonModel = (ModelRaccoon) raccoonRenderer.getModel().citadel();
                     float begProgress = entityRaccoon.prevBegProgress
                             + (entityRaccoon.begProgress - entityRaccoon.prevBegProgress) * partialTicks;
                     float standProgress0 = entityRaccoon.prevStandProgress
@@ -50,26 +58,28 @@ public class RenderBlueJay extends MobRenderer<EntityBlueJay, ModelBlueJay> {
         }
     }
 
-    public ResourceLocation getTextureLocation(EntityBlueJay entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 
-    class LayerShiny extends RenderLayer<EntityBlueJay, ModelBlueJay> {
+    static class LayerShiny extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityBlueJay>> {
 
-        public LayerShiny() {
-            super(RenderBlueJay.this);
+        LayerShiny(RenderBlueJay renderer) {
+            super(renderer);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn,
-                EntityBlueJay entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks,
-                float ageInTicks, float netHeadYaw, float headPitch) {
-            if (entitylivingbaseIn.getFeedTime() > 0) {
-                VertexConsumer ivertexbuilder = bufferIn.getBuffer(RenderType.entityTranslucent(TEXTURE_SHINY));
-                float alpha = (float) (1F + Math.sin(ageInTicks * 0.3F)) * 0.1F + 0.8F;
-                this.getParentModel().renderToBuffer(matrixStackIn, ivertexbuilder, packedLightIn,
-                        LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0.0F),
-                        AMColorUtil.packColor(1.0F, 1.0F, 1.0F, alpha));
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntityBlueJay entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntityBlueJay j ? j : null;
+            if (entitylivingbaseIn == null || entitylivingbaseIn.getFeedTime() <= 0) {
+                return;
             }
+            float alpha = (float) (1F + Math.sin(state.ageInTicks * 0.3F)) * 0.1F + 0.8F;
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+            this.getParentModel().setupAnim(state);
+            collector.submitCustomGeometry(matrixStackIn, RenderTypes.entityTranslucent(TEXTURE_SHINY), (pose, consumer) ->
+                    this.getParentModel().renderCitadelToBuffer(pose, consumer, packedLightIn, overlay, AMColorUtil.packColor(1.0F, 1.0F, 1.0F, alpha)));
         }
     }
 }

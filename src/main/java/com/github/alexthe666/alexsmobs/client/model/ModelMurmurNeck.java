@@ -7,7 +7,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.world.entity.LivingEntity;
 
-public class ModelMurmurNeck extends AdvancedEntityModel<LivingEntity> {
+public class ModelMurmurNeck extends AlexAdvancedEntityModel<LivingEntity> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox neckPivot;
     private final AdvancedModelBox neck;

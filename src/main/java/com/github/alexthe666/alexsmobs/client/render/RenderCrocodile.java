@@ -1,50 +1,64 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelCrocodile;
 import com.github.alexthe666.alexsmobs.entity.EntityCrocodile;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-public class RenderCrocodile extends MobRenderer<EntityCrocodile, ModelCrocodile> {
-    private static final ResourceLocation TEXTURE_0 = ResourceLocation.parse("alexsmobs:textures/entity/crocodile_0.png");
-    private static final ResourceLocation TEXTURE_1 = ResourceLocation.parse("alexsmobs:textures/entity/crocodile_1.png");
-    private static final ResourceLocation TEXTURE_CROWN = ResourceLocation.parse("alexsmobs:textures/entity/crocodile_crown.png");
+public class RenderCrocodile extends MobRenderer<EntityCrocodile, LivingEntityRenderState, CitadelEntityModelBridge<EntityCrocodile>> {
+    private static final Identifier TEXTURE_0 = Identifier.parse("alexsmobs:textures/entity/crocodile_0.png");
+    private static final Identifier TEXTURE_1 = Identifier.parse("alexsmobs:textures/entity/crocodile_1.png");
+    private static final Identifier TEXTURE_CROWN = Identifier.parse("alexsmobs:textures/entity/crocodile_crown.png");
 
     public RenderCrocodile(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelCrocodile(), 0.8F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelCrocodile()), 0.8F);
         this.addLayer(new CrownLayer(this));
     }
 
-    protected void scale(EntityCrocodile entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
+    }
+
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
         matrixStackIn.scale(0.9F, 0.9F, 0.9F);
     }
 
-
-    public ResourceLocation getTextureLocation(EntityCrocodile entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
+        EntityCrocodile entity = AlexsMobsClientKeys.getLiving(state) instanceof EntityCrocodile c ? c : null;
+        if (entity == null) {
+            return TEXTURE_0;
+        }
         return entity.isDesert() ? TEXTURE_1 : TEXTURE_0;
     }
 
-    static class CrownLayer extends RenderLayer<EntityCrocodile, ModelCrocodile> {
+    static class CrownLayer extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityCrocodile>> {
 
         public CrownLayer(RenderCrocodile p_i50928_1_) {
             super(p_i50928_1_);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntityCrocodile entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            if (entitylivingbaseIn.isCrowned()) {
-                VertexConsumer shoeBuffer = bufferIn.getBuffer(AMRenderTypes.entityCutoutNoCull(TEXTURE_CROWN));
-                matrixStackIn.pushPose();
-                this.getParentModel().renderToBuffer(matrixStackIn, shoeBuffer, packedLightIn, OverlayTexture.NO_OVERLAY, -1);
-                matrixStackIn.popPose();
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntityCrocodile entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntityCrocodile c ? c : null;
+            if (entitylivingbaseIn == null || !entitylivingbaseIn.isCrowned()) {
+                return;
             }
+            matrixStackIn.pushPose();
+            this.getParentModel().setupAnim(state);
+            collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.entityCutoutNoCull(TEXTURE_CROWN), (pose, shoeBuffer) ->
+                this.getParentModel().renderCitadelToBuffer(pose, shoeBuffer, packedLightIn, OverlayTexture.NO_OVERLAY, -1)
+            );
+            matrixStackIn.popPose();
         }
     }
-
-
 }

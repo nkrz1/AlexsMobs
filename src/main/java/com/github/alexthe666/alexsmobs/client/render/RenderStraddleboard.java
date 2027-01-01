@@ -1,25 +1,29 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel;
 import com.github.alexthe666.alexsmobs.client.model.ModelStraddleboard;
 import com.github.alexthe666.alexsmobs.entity.EntityStraddleboard;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 
 import static net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
 
-public class RenderStraddleboard extends EntityRenderer<EntityStraddleboard> {
-    private static final ResourceLocation TEXTURE_OVERLAY = ResourceLocation
-            .parse("alexsmobs:textures/entity/straddleboard_overlay.png");
-    private static final ResourceLocation TEXTURE = ResourceLocation
-            .parse("alexsmobs:textures/entity/straddleboard.png");
+public class RenderStraddleboard extends EntityRenderer<EntityStraddleboard, EntityRenderState> {
+
+    private static final Identifier TEXTURE_OVERLAY = Identifier.parse("alexsmobs:textures/entity/straddleboard_overlay.png");
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/straddleboard.png");
     private static final ModelStraddleboard BOARD_MODEL = new ModelStraddleboard();
 
     public RenderStraddleboard(EntityRendererProvider.Context renderManager) {
@@ -27,17 +31,26 @@ public class RenderStraddleboard extends EntityRenderer<EntityStraddleboard> {
     }
 
     @Override
-    public ResourceLocation getTextureLocation(EntityStraddleboard entity) {
+    public EntityRenderState createRenderState() {
+        return new EntityRenderState();
+    }
+
+    public Identifier getTextureLocation(EntityRenderState state) {
         return TEXTURE;
     }
 
     @Override
-    public void render(EntityStraddleboard entityIn, float entityYaw, float partialTicks, PoseStack matrixStackIn,
-            MultiBufferSource bufferIn, int packedLightIn) {
+    public void submit(EntityRenderState state, PoseStack matrixStackIn, SubmitNodeCollector collector, CameraRenderState cameraState) {
+        if (!(AlexsMobsClientKeys.getEntity(state) instanceof EntityStraddleboard entityIn)) {
+            super.submit(state, matrixStackIn, collector, cameraState);
+            return;
+        }
+        float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        int packedLightIn = state.lightCoords;
+
         matrixStackIn.pushPose();
         matrixStackIn.mulPose(new Quaternionf().rotateY(180F * Mth.DEG_TO_RAD));
-        matrixStackIn
-                .mulPose(Axis.YN.rotationDegrees(Mth.lerp(partialTicks, entityIn.yRotO, entityIn.getYRot()) + 180));
+        matrixStackIn.mulPose(Axis.YN.rotationDegrees(Mth.lerp(partialTicks, entityIn.yRotO, entityIn.getYRot()) + 180));
         matrixStackIn.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, entityIn.xRotO, entityIn.getXRot())));
         matrixStackIn.pushPose();
         boolean lava = entityIn.isVehicle();
@@ -54,14 +67,16 @@ public class RenderStraddleboard extends EntityRenderer<EntityStraddleboard> {
         matrixStackIn.mulPose(Axis.XP.rotationDegrees(180));
         matrixStackIn.translate(0, -1.5F - Math.abs(boardRot * 0.007F) - (lava ? 0 : 0.25F), 0);
         BOARD_MODEL.animateBoard(entityIn, entityIn.tickCount + partialTicks);
-        VertexConsumer ivertexbuilder2 = bufferIn.getBuffer(RenderType.entityCutoutNoCull(TEXTURE_OVERLAY));
-        BOARD_MODEL.renderToBuffer(matrixStackIn, ivertexbuilder2, packedLightIn, NO_OVERLAY,
-                AMColorUtil.packColor(r, g, b, 1.0F));
-        VertexConsumer ivertexbuilder = bufferIn.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-        BOARD_MODEL.renderToBuffer(matrixStackIn, ivertexbuilder, packedLightIn, NO_OVERLAY, -1);
+        collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.entityCutoutNoCull(TEXTURE_OVERLAY), (pose, ivertexbuilder2) ->
+            AlexAdvancedEntityModel.renderSubmitted(pose, BOARD_MODEL, ivertexbuilder2, packedLightIn, NO_OVERLAY, -1)
+        );
+        int color = (255 << 24) | ((int) (r * 255) << 16) | ((int) (g * 255) << 8) | (int) (b * 255);
+        collector.submitCustomGeometry(matrixStackIn, RenderTypes.entityTranslucentCullItemTarget(TEXTURE), (pose, ivertexbuilder) ->
+            AlexAdvancedEntityModel.renderSubmitted(pose, BOARD_MODEL, ivertexbuilder, packedLightIn, NO_OVERLAY, color)
+        );
         matrixStackIn.popPose();
         matrixStackIn.popPose();
 
+        super.submit(state, matrixStackIn, collector, cameraState);
     }
-
 }

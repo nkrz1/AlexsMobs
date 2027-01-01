@@ -1,48 +1,64 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelFrilledShark;
 import com.github.alexthe666.alexsmobs.entity.EntityFrilledShark;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-import static net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
-
-public class RenderFrilledShark extends MobRenderer<EntityFrilledShark, ModelFrilledShark> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/frilled_shark.png");
-    private static final ResourceLocation TEXTURE_DEPRESSURIZED = ResourceLocation.parse("alexsmobs:textures/entity/frilled_shark_depressurized.png");
-    private static final ResourceLocation TEXTURE_KAIJU = ResourceLocation.parse("alexsmobs:textures/entity/frilled_shark_kaiju.png");
-    private static final ResourceLocation TEXTURE_KAIJU_DEPRESSURIZED = ResourceLocation.parse("alexsmobs:textures/entity/frilled_shark_kaiju_depressurized.png");
-    private static final ResourceLocation TEXTURE_TEETH = ResourceLocation.parse("alexsmobs:textures/entity/frilled_shark_teeth.png");
+public class RenderFrilledShark extends MobRenderer<EntityFrilledShark, LivingEntityRenderState, CitadelEntityModelBridge<EntityFrilledShark>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/frilled_shark.png");
+    private static final Identifier TEXTURE_DEPRESSURIZED = Identifier.parse("alexsmobs:textures/entity/frilled_shark_depressurized.png");
+    private static final Identifier TEXTURE_KAIJU = Identifier.parse("alexsmobs:textures/entity/frilled_shark_kaiju.png");
+    private static final Identifier TEXTURE_KAIJU_DEPRESSURIZED = Identifier.parse("alexsmobs:textures/entity/frilled_shark_kaiju_depressurized.png");
+    private static final Identifier TEXTURE_TEETH = Identifier.parse("alexsmobs:textures/entity/frilled_shark_teeth.png");
 
     public RenderFrilledShark(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelFrilledShark(), 0.4F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelFrilledShark()), 0.4F);
         this.addLayer(new TeethLayer(this));
     }
 
-    protected void scale(EntityFrilledShark entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
+    }
+
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
         matrixStackIn.scale(0.85F, 0.85F, 0.85F);
     }
 
-    public ResourceLocation getTextureLocation(EntityFrilledShark entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
+        EntityFrilledShark entity = AlexsMobsClientKeys.getLiving(state) instanceof EntityFrilledShark e ? e : null;
+        if (entity == null) {
+            return TEXTURE;
+        }
         return entity.isKaiju() ? (entity.isDepressurized() ? TEXTURE_KAIJU_DEPRESSURIZED : TEXTURE_KAIJU) : (entity.isDepressurized() ? TEXTURE_DEPRESSURIZED : TEXTURE);
     }
 
-    static class TeethLayer extends RenderLayer<EntityFrilledShark, ModelFrilledShark> {
+    static class TeethLayer extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityFrilledShark>> {
 
-
-        public TeethLayer(RenderFrilledShark render) {
+        TeethLayer(RenderFrilledShark render) {
             super(render);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource buffer, int packedLightIn, EntityFrilledShark entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            VertexConsumer glintBuilder = buffer.getBuffer(AMRenderTypes.getEyesFlickering(TEXTURE_TEETH, 240));
-            this.getParentModel().renderToBuffer(matrixStackIn, glintBuilder, 240, NO_OVERLAY, -1);
-
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntityFrilledShark entity = AlexsMobsClientKeys.getLiving(state) instanceof EntityFrilledShark e ? e : null;
+            if (entity == null) {
+                return;
+            }
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+            this.getParentModel().setupAnim(state);
+            collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.getEyesFlickering(TEXTURE_TEETH, 240), (pose, consumer) ->
+                    this.getParentModel().renderCitadelToBuffer(pose, consumer, 240, overlay, -1));
         }
     }
 }

@@ -10,7 +10,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 
-public class ModelStraddler extends AdvancedEntityModel<EntityStraddler> {
+public class ModelStraddler extends AlexAdvancedEntityModel<EntityStraddler> {
     public final AdvancedModelBox root;
     public final AdvancedModelBox body;
     public final AdvancedModelBox hair;

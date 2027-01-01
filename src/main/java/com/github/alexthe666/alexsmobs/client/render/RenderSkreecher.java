@@ -1,47 +1,62 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel;
 import com.github.alexthe666.alexsmobs.client.model.ModelSkreecher;
 import com.github.alexthe666.alexsmobs.entity.EntitySkreecher;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderSkreecher extends MobRenderer<EntitySkreecher, ModelSkreecher> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/skreecher.png");
-    private static final ResourceLocation TEXTURE_GLOW = ResourceLocation
-            .parse("alexsmobs:textures/entity/skreecher_glow.png");
+public class RenderSkreecher extends MobRenderer<EntitySkreecher, LivingEntityRenderState, CitadelEntityModelBridge<EntitySkreecher>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/skreecher.png");
+    private static final Identifier TEXTURE_GLOW = Identifier.parse("alexsmobs:textures/entity/skreecher_glow.png");
 
     public RenderSkreecher(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelSkreecher(), 0.35F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelSkreecher()), 0.35F);
         this.addLayer(new LayerScorch(this));
     }
 
-    protected void scale(EntitySkreecher entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
-    public ResourceLocation getTextureLocation(EntitySkreecher entity) {
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+    }
+
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 
-    static class LayerScorch extends RenderLayer<EntitySkreecher, ModelSkreecher> {
+    static class LayerScorch extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntitySkreecher>> {
 
         public LayerScorch(RenderSkreecher render) {
             super(render);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn,
-                EntitySkreecher entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks,
-                float ageInTicks, float netHeadYaw, float headPitch) {
-            VertexConsumer scorch = bufferIn.getBuffer(AMRenderTypes.getEyesAlphaEnabled(TEXTURE_GLOW));
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntitySkreecher entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntitySkreecher s ? s : null;
+            if (entitylivingbaseIn == null) {
+                return;
+            }
+            float partialTicks = state.partialTick;
             float alpha = (float) Math.sin((entitylivingbaseIn.tickCount + partialTicks) * 0.1F) * 0.35F + 0.5F;
-            this.getParentModel().renderToBuffer(matrixStackIn, scorch, 240,
-                    LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0),
-                    AMColorUtil.packColor(1.0F, 1.0F, 1.0F, alpha));
+            this.getParentModel().setupAnim(state);
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0);
+            int packedColor = AMColorUtil.packColor(1.0F, 1.0F, 1.0F, alpha);
+            PoseStack citadelPoseStack = new PoseStack();
+            collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.getEyesAlphaEnabled(TEXTURE_GLOW), (pose, scorch) ->
+                AlexAdvancedEntityModel.withCitadelSubmitPose(pose, citadelPoseStack, scratch -> this.getParentModel().renderCitadelToBuffer(scratch, scorch, 240, overlay, packedColor))
+            );
         }
     }
 }

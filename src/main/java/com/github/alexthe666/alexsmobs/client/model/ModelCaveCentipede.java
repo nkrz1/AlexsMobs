@@ -7,7 +7,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.world.entity.LivingEntity;
 
-public class ModelCaveCentipede<T extends LivingEntity> extends AdvancedEntityModel<T> {
+public class ModelCaveCentipede<T extends LivingEntity> extends AlexAdvancedEntityModel<T> {
     private final int type;//0 = head, 1 = body, 2 = tail
     private final AdvancedModelBox root;
     private AdvancedModelBox body;

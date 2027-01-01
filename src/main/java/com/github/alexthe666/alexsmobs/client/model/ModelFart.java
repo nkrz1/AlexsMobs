@@ -6,7 +6,7 @@ import com.github.alexthe666.citadel.client.model.AdvancedModelBox;
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 
-public class ModelFart extends AdvancedEntityModel<EntityFart> {
+public class ModelFart extends AlexAdvancedEntityModel<EntityFart> {
     private final AdvancedModelBox main;
     private final AdvancedModelBox cube_r1;
     private final AdvancedModelBox cube_r2;

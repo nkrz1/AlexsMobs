@@ -3,12 +3,20 @@ package com.github.alexthe666.alexsmobs.client.render.item;
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.client.model.layered.*;
 import com.github.alexthe666.alexsmobs.item.AMItemRegistry;
+import com.github.alexthe666.alexsmobs.item.ItemModArmor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.resources.model.EquipmentClientInfo;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.equipment.Equippable;
+import net.neoforged.neoforge.client.ClientHooks;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import org.jspecify.annotations.Nullable;
 
 public class CustomArmorRenderProperties implements IClientItemExtensions {
 
@@ -46,47 +54,141 @@ public class CustomArmorRenderProperties implements IClientItemExtensions {
     }
 
     @Override
-    public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entityLiving, ItemStack itemStack, EquipmentSlot armorSlot, HumanoidModel<?> _default) {
-        if(!init){
+    public Model getHumanoidArmorModel(ItemStack itemStack, EquipmentClientInfo.LayerType layerType, Model original) {
+        if (!init) {
             initializeModels();
         }
         final var item = itemStack.getItem();
-        if(item == AMItemRegistry.TARANTULA_HAWK_ELYTRA.get()){
-            return ELYTRA_MODEL.withAnimations(entityLiving);
+        if (item == AMItemRegistry.TARANTULA_HAWK_ELYTRA.get()) {
+            return ELYTRA_MODEL;
         }
-        if(item == AMItemRegistry.ROADDRUNNER_BOOTS.get()){
+        if (item == AMItemRegistry.ROADDRUNNER_BOOTS.get()) {
             return ROADRUNNER_BOOTS_MODEL;
         }
-        if(item == AMItemRegistry.MOOSE_HEADGEAR.get()){
+        if (item == AMItemRegistry.MOOSE_HEADGEAR.get()) {
             return MOOSE_HEADGEAR_MODEL;
         }
-        if(item == AMItemRegistry.FRONTIER_CAP.get()){
-            return FRONTIER_CAP_MODEL.withAnimations(entityLiving);
+        if (item == AMItemRegistry.FRONTIER_CAP.get()) {
+            return FRONTIER_CAP_MODEL;
         }
-        if(item == AMItemRegistry.FEDORA.get()){
+        if (item == AMItemRegistry.FEDORA.get()) {
             return FEDORA_MODEL;
         }
-        if(item == AMItemRegistry.SPIKED_TURTLE_SHELL.get()){
+        if (item == AMItemRegistry.SPIKED_TURTLE_SHELL.get()) {
             return SPIKED_TURTLE_SHELL_MODEL;
         }
-        if(item == AMItemRegistry.SOMBRERO.get()){
+        if (item == AMItemRegistry.SOMBRERO.get()) {
             return AlexsMobs.isAprilFools() ? SOMBRERO_GOOFY_FASHION_MODEL : SOMBRERO_MODEL;
         }
-        if(item == AMItemRegistry.FROSTSTALKER_HELMET.get()){
+        if (item == AMItemRegistry.FROSTSTALKER_HELMET.get()) {
             return FROSTSTALKER_HELMET_MODEL;
         }
-        if(item == AMItemRegistry.ROCKY_CHESTPLATE.get()){
+        if (item == AMItemRegistry.ROCKY_CHESTPLATE.get()) {
             return ROCKY_CHESTPLATE_MODEL;
         }
-        if(item == AMItemRegistry.FLYING_FISH_BOOTS.get()){
-            return FLYING_FISH_BOOTS_MODEL.withAnimations(entityLiving);
+        if (item == AMItemRegistry.FLYING_FISH_BOOTS.get()) {
+            return FLYING_FISH_BOOTS_MODEL;
         }
-        if(item == AMItemRegistry.NOVELTY_HAT.get()){
+        if (item == AMItemRegistry.NOVELTY_HAT.get()) {
             return NOVELTY_HAT_MODEL;
         }
-        if(item == AMItemRegistry.UNSETTLING_KIMONO.get()){
+        if (item == AMItemRegistry.UNSETTLING_KIMONO.get()) {
             return UNSETTLING_KIMONO_MODEL;
         }
-        return _default;
+        return original;
+    }
+
+    /**
+     * Inner slot armor models only pose the roots for that slot and hide the rest; {@link ClientHooks#copyModelProperties}
+     * copies those {@code visible} flags onto our full-mesh custom models and hides parents of nested cubes (horns,
+     * feathers, etc.). Turning every part visible again draws the default {@link HumanoidModel#createMesh} hull on all
+     * limbs with the armor texture (the “all over my body” glitch). After the pose copy, re-apply vanilla slot masks
+     * so only the roots used for that equipment slot render (same grouping as {@code HumanoidModel.ADULT_ARMOR_PARTS_PER_SLOT}).
+     */
+    @Override
+    public Model getGenericArmorModel(ItemStack itemStack, EquipmentClientInfo.LayerType layerType, Model original) {
+        Model replacement = this.getHumanoidArmorModel(itemStack, layerType, original);
+        if (replacement != original && original instanceof HumanoidModel<?> originalHumanoid && replacement instanceof HumanoidModel<?> replacementHumanoid) {
+            ClientHooks.copyModelProperties(originalHumanoid, replacementHumanoid);
+            applyArmorSlotVisibility(itemStack, replacementHumanoid);
+            return replacementHumanoid;
+        }
+        return replacement;
+    }
+
+    private static void applyArmorSlotVisibility(ItemStack itemStack, HumanoidModel<?> model) {
+        Equippable equippable = itemStack.get(DataComponents.EQUIPPABLE);
+        if (equippable == null) {
+            return;
+        }
+        EquipmentSlot slot = equippable.slot();
+        model.head.visible = false;
+        model.hat.visible = false;
+        model.body.visible = false;
+        model.rightArm.visible = false;
+        model.leftArm.visible = false;
+        model.rightLeg.visible = false;
+        model.leftLeg.visible = false;
+        switch (slot) {
+            case HEAD -> {
+                model.head.visible = true;
+                model.hat.visible = true;
+            }
+            case CHEST -> {
+                model.body.visible = true;
+                model.rightArm.visible = true;
+                model.leftArm.visible = true;
+            }
+            case LEGS -> {
+                model.body.visible = true;
+                model.rightLeg.visible = true;
+                model.leftLeg.visible = true;
+            }
+            case FEET -> {
+                model.rightLeg.visible = true;
+                model.leftLeg.visible = true;
+            }
+            case BODY -> model.body.visible = true;
+            default -> {
+            }
+        }
+    }
+
+    @Override
+    public void setupModelAnimations(
+            LivingEntity livingEntity,
+            ItemStack itemStack,
+            EquipmentSlot equipmentSlot,
+            Model model,
+            float limbSwing,
+            float limbSwingAmount,
+            float partialTick,
+            float ageInTicks,
+            float netHeadYaw,
+            float headPitch) {
+        if (itemStack.is(AMItemRegistry.TARANTULA_HAWK_ELYTRA.get()) && model instanceof ModelAMElytra elytra) {
+            elytra.poseTarantulaWingsFromEntity(livingEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+        }
+        if (itemStack.is(AMItemRegistry.FRONTIER_CAP.get()) && model instanceof ModelFrontierCap cap) {
+            cap.withAnimations(livingEntity);
+        }
+        if (itemStack.is(AMItemRegistry.FLYING_FISH_BOOTS.get()) && model instanceof ModelFlyingFishBoots fish) {
+            fish.withAnimations(livingEntity);
+        }
+    }
+
+    @Override
+    @Nullable
+    public Identifier getArmorTexture(ItemStack stack, EquipmentClientInfo.LayerType type, EquipmentClientInfo.Layer layer, Identifier _default) {
+        if (stack.getItem() instanceof ItemModArmor modArmor) {
+            Equippable e = stack.get(DataComponents.EQUIPPABLE);
+            if (e != null) {
+                return modArmor.getArmorTexture(stack, null, e.slot(), null, false);
+            }
+        }
+        if (stack.is(AMItemRegistry.TARANTULA_HAWK_ELYTRA.get())) {
+            return Identifier.fromNamespaceAndPath("alexsmobs", "textures/armor/tarantula_hawk_elytra.png");
+        }
+        return null;
     }
 }

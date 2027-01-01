@@ -4,20 +4,13 @@
       "name": "rocky_roller_shell",
       "conditions": [
         {
-          "condition": "minecraft:random_chance_with_enchanted_bonus",
-          "enchantment": "minecraft:looting",
-          "unenchanted_chance": 0.75,
-          "enchanted_chance": {
-            "type": "minecraft:linear",
-            "base": 0.85,
-            "per_level_above_first": 0.1
-          }
+          "condition": "minecraft:random_chance_with_enchanted_bonus", "enchantment": "minecraft:looting", "unenchanted_chance": 0.75, "enchanted_chance": { "type": "minecraft:linear", "base": 0.75, "per_level_above_first": 0.1 }
         }
       ],
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "alexsmobs:rocky_shell",
           "weight": 1
         }
@@ -28,7 +21,7 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "minecraft:tuff",
           "weight": 1,
           "functions": [
@@ -40,12 +33,11 @@
               }
             },
             {
-              "function": "minecraft:enchanted_count_increase",
+              "function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting",
               "count": {
                 "min": 0,
                 "max": 1
-              },
-              "enchantment": "minecraft:looting"
+              }
             }
           ]
         }
@@ -56,7 +48,7 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "minecraft:pointed_dripstone",
           "weight": 1,
           "functions": [
@@ -68,12 +60,11 @@
               }
             },
             {
-              "function": "minecraft:enchanted_count_increase",
+              "function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting",
               "count": {
                 "min": 0,
                 "max": 1
-              },
-              "enchantment": "minecraft:looting"
+              }
             }
           ]
         }

@@ -1,4 +1,6 @@
 {
   "replace": false,
-  "values": ["minecraft:rotten_flesh"]
+  "values": [
+    "minecraft:rotten_flesh"
+  ]
 }

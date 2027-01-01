@@ -1,14 +1,17 @@
 package com.github.alexthe666.alexsmobs.entity;
 
-import com.github.alexthe666.alexsmobs.enchantment.AMEnchantmentRegistry;
+import com.github.alexthe666.alexsmobs.misc.AMEntityHooks;
+import com.github.alexthe666.alexsmobs.enchantment.AMEnchantments;
 import com.github.alexthe666.alexsmobs.item.AMItemRegistry;
-import net.minecraft.BlockUtil;
+import net.minecraft.util.BlockUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -22,10 +25,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-
 import javax.annotation.Nullable;
 
 public class EntityStraddleboard extends Entity implements PlayerRideableJumping {
@@ -63,7 +65,6 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
         super(p_i48580_1_, p_i48580_2_);
         this.blocksBuilding = true;
     }
-
     public EntityStraddleboard(Level worldIn, double x, double y, double z) {
         this(AMEntityRegistry.STRADDLEBOARD.get(), worldIn);
         this.setPos(x, y, z);
@@ -74,14 +75,13 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
     }
 
     public static boolean canVehicleCollide(Entity p_242378_0_, Entity entity) {
-        return (entity.canBeCollidedWith() || entity.isPushable()) && !p_242378_0_.isPassengerOfSameVehicle(entity);
+        return (entity.canBeCollidedWith(p_242378_0_) || entity.isPushable()) && !p_242378_0_.isPassengerOfSameVehicle(entity);
     }
 
     protected float getEyeHeight(Pose poseIn, EntityDimensions sizeIn) {
         return sizeIn.height();
     }
 
-    @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(TIME_SINCE_HIT, 0);
         builder.define(ITEMSTACK, new ItemStack(AMItemRegistry.STRADDLEBOARD.get()));
@@ -115,10 +115,11 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
         this.entityData.set(BOARD_ROT, f);
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        if (this.isInvulnerableTo(source)) {
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (this.isInvulnerableToBase(source)) {
             return false;
-        } else if (!this.level().isClientSide && !this.isRemoved()) {
+        } else if (!this.isRemoved()) {
             this.entityData.set(REMOVE_SOON, true);
             return true;
         } else {
@@ -146,7 +147,7 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
     }
 
     public boolean canBeCollidedWith() {
-        return !this.isRemoveLogic();
+        return AMEntityHooks.isFullyConstructed(this) && !this.isRemoveLogic();
     }
 
     public boolean isPushable() {
@@ -170,7 +171,7 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
     }
 
     public void setDefaultColor(boolean bar) {
-        this.entityData.set(DEFAULT_COLOR, Boolean.valueOf(bar));
+        this.entityData.set(DEFAULT_COLOR, bar);
     }
 
     public int getColor() {
@@ -199,22 +200,22 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
         if (this.entityData.get(REMOVE_SOON)) {
             this.removeIn--;
             this.setBoardRot((float) Math.sin(this.removeIn * 0.3F * Math.PI) * 50F);
-            if (this.removeIn <= 0 && !this.level().isClientSide) {
+            if (this.removeIn <= 0 && !this.level().isClientSide()) {
                 this.removeIn = 0;
                 boolean drop;
-                if(this.getEnchantLevel(AMEnchantmentRegistry.STRADDLE_BOARDRETURN) > 0 && returnToPlayer != null){
-                    drop = !returnToPlayer.addItem(this.getItemBoard());
+                if(this.getEnchantLevel(AMEnchantments.BOARD_RETURN) > 0){
+                    drop = returnToPlayer != null && !returnToPlayer.addItem(this.getItemBoard());
                 }else{
                     drop = true;
                 }
                 if(drop){
-                    spawnAtLocation(this.getItemStack().copy());
+                    this.spawnAtLocation((ServerLevel) this.level(), this.getItemStack().copy());
                 }
                 this.discard();
             }
         }
         Entity controller = getControllingPlayer();
-        if (this.level().isClientSide) {
+        if (this.level().isClientSide()) {
             if (this.lSteps > 0) {
                 double d5 = this.getX() + (this.lx - this.getX()) / (double) this.lSteps;
                 double d6 = this.getY() + (this.ly - this.getY())  / (double) this.lSteps;
@@ -229,8 +230,7 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
                 this.setRot(this.getYRot(), this.getXRot());
             }
         } else {
-            this.checkInsideBlocks();
-            float slowdown = this.isInWaterOrBubble() || onGround() ? 0.05F : 0.98F;
+            float slowdown = AMEntityRegistry.isInWaterOrBubble(this) || this.onGround() ? 0.05F : 0.98F;
             tickMovement();
             this.move(MoverType.SELF, this.getDeltaMovement());
             this.setDeltaMovement(this.getDeltaMovement().multiply(slowdown, slowdown, slowdown));
@@ -241,7 +241,7 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
                 returnToPlayer = player;
                 rideForTicks++;
                 if (this.tickCount % 50 == 0) {
-                    if (getEnchantLevel(AMEnchantmentRegistry.STRADDLE_LAVAWAX) > 0) {
+                    if (getEnchantLevel(AMEnchantments.LAVAWAX) > 0) {
                         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100, 0, true, false));
                     }
                 }
@@ -285,7 +285,7 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
                 }
                 if (player.isInWall()) {
                     this.ejectPassengers();
-                    this.hurt(damageSources().generic(), 100);
+                    this.hurtServer((ServerLevel) this.level(), this.damageSources().generic(), 100.0F);
                 }
             }else{
                 rideForTicks = 0;
@@ -295,7 +295,7 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
     }
 
     private void tickMovement() {
-        this.hasImpulse = true;
+        this.needsSync = true;
         float moveForwards = Math.min(boardForwards, 1.0F);
         float yRot = this.getYRot();
         Vec3 prev = this.getDeltaMovement();
@@ -318,9 +318,8 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
         return this.level().getFluidState(underPos).is(FluidTags.LAVA) && !this.level().getFluidState(ourPos).is(FluidTags.LAVA);
     }
 
-    // lerpTo signature changed in 1.21 - removed boolean parameter
-    @Override
-    public void lerpTo(double x, double y, double z, float yr, float xr, int steps) {
+    // @Override - lerpTo signature changed in 1.21
+    public void lerpTo(double x, double y, double z, float yr, float xr, int steps, boolean b) {
         this.lx = x;
         this.ly = y;
         this.lz = z;
@@ -331,11 +330,11 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
     }
 
     @Override
-    public void lerpMotion(double lerpX, double lerpY, double lerpZ) {
-        this.lxd = lerpX;
-        this.lyd = lerpY;
-        this.lzd = lerpZ;
-        this.setDeltaMovement(this.lxd, this.lyd, this.lzd);
+    public void lerpMotion(Vec3 movement) {
+        this.lxd = movement.x;
+        this.lyd = movement.y;
+        this.lzd = movement.z;
+        this.setDeltaMovement(movement);
     }
 
     public double getEyeY() {
@@ -347,7 +346,6 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
         return getControllingPlayer();
     }
 
-    @Nullable
     public boolean isControlledByLocalInstance() {
         return false;
     }
@@ -367,7 +365,7 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
         super.addPassenger(passenger);
         if (this.isControlledByLocalInstance() && this.lSteps > 0) {
             this.lSteps = 0;
-            this.absMoveTo(this.lx, this.ly, this.lz, (float) this.lyr, (float) this.lxr);
+            this.snapTo(this.lx, this.ly, this.lz, (float) this.lyr, (float) this.lxr);
         }
     }
 
@@ -379,11 +377,11 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         if (player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         } else {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 return player.startRiding(this) ? InteractionResult.CONSUME : InteractionResult.PASS;
             } else {
                 return InteractionResult.SUCCESS;
@@ -405,8 +403,6 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
     public void setTimeSinceHit(int timeSinceHit) {
         this.entityData.set(TIME_SINCE_HIT, timeSinceHit);
     }
-
-    @OnlyIn(Dist.CLIENT)
     public float getRockingAngle(float partialTicks) {
         return Mth.lerp(partialTicks, this.prevRockingAngle, this.rockingAngle);
     }
@@ -418,23 +414,19 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
-        this.setDefaultColor(compound.getBoolean("IsDefColor"));
-        if (compound.contains("BoardStack")) {
-            this.setItemStack(ItemStack.parseOptional(this.registryAccess(), compound.getCompound("BoardStack")));
-        }
-        this.setColor(compound.getInt("Color"));
+    protected void readAdditionalSaveData(ValueInput input) {
+        this.setDefaultColor(input.getBooleanOr("IsDefColor", true));
+        this.setItemStack(input.read("BoardStack", ItemStack.CODEC).orElse(new ItemStack(AMItemRegistry.STRADDLEBOARD.get())));
+        this.setColor(input.getIntOr("Color", this.getColor()));
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
-        compound.putBoolean("IsDefColor", this.isDefaultColor());
-        compound.putInt("Color", this.getColor());
+    protected void addAdditionalSaveData(ValueOutput output) {
+        output.putBoolean("IsDefColor", this.isDefaultColor());
+        output.putInt("Color", this.getColor());
         if (!this.getItemStack().isEmpty()) {
-            // ItemStack.save needs RegistryAccess in 1.21
-            compound.put("BoardStack", this.getItemStack().save(this.registryAccess()));
+            output.store("BoardStack", ItemStack.CODEC, this.getItemStack());
         }
-
     }
 
     @Override
@@ -449,23 +441,21 @@ public class EntityStraddleboard extends Entity implements PlayerRideableJumping
 
     @Override
     public void handleStartJump(int i) {
-        this.hasImpulse = true;
+        this.needsSync = true;
         if(canJump()){
-            float f = 0.075F + getEnchantLevel(AMEnchantmentRegistry.STRADDLE_JUMP) * 0.05F;
+            float f = 0.075F + getEnchantLevel(AMEnchantments.STRADDLE_JUMP) * 0.05F;
             jumpFor = 5 + (int)(i * f);
         }
     }
 
-    private int getEnchantLevel(net.minecraft.resources.ResourceKey<Enchantment> enchantmentKey) {
-        if (this.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).get(enchantmentKey).isPresent()) {
-            net.minecraft.core.Holder<Enchantment> holder = this.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).get(enchantmentKey).get();
-            return EnchantmentHelper.getItemEnchantmentLevel(holder, this.getItemBoard());
-        }
-        return 0;
+    private int getEnchantLevel(ResourceKey<Enchantment> enchantmentKey) {
+        return this.level().registryAccess().lookup(Registries.ENCHANTMENT).flatMap(reg -> reg.get(enchantmentKey))
+                .map(holder -> EnchantmentHelper.getItemEnchantmentLevel(holder, getItemStack()))
+                .orElse(0);
     }
 
     public boolean shouldSerpentFriend() {
-        return getEnchantLevel(AMEnchantmentRegistry.STRADDLE_SERPENTFRIEND) > 0;
+        return getEnchantLevel(AMEnchantments.SERPENTFRIEND) > 0;
     }
 
     public Vec3 getDismountLocationForPassenger(LivingEntity entity) {

@@ -1,27 +1,33 @@
 package com.github.alexthe666.alexsmobs.client.render.layer;
 
-import com.github.alexthe666.alexsmobs.client.model.ModelEndergrade;
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
 import com.github.alexthe666.alexsmobs.client.render.RenderEndergrade;
 import com.github.alexthe666.alexsmobs.entity.EntityEndergrade;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 
-public class LayerEndergradeSaddle extends RenderLayer<EntityEndergrade, ModelEndergrade> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/endergrade_saddle.png");
+public class LayerEndergradeSaddle extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityEndergrade>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/endergrade_saddle.png");
 
     public LayerEndergradeSaddle(RenderEndergrade renderGrizzlyBear) {
         super(renderGrizzlyBear);
     }
 
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntityEndergrade entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-        if(entitylivingbaseIn.isSaddled()){
-            VertexConsumer ivertexbuilder = bufferIn.getBuffer(RenderType.entityCutout(TEXTURE));
-            this.getParentModel().renderToBuffer(matrixStackIn, ivertexbuilder, packedLightIn, LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0.0F), -1);
+    @Override
+    public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+        EntityEndergrade entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntityEndergrade e ? e : null;
+        if (entitylivingbaseIn == null || !entitylivingbaseIn.isSaddled()) {
+            return;
         }
+        int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+        this.getParentModel().setupAnim(state);
+        collector.submitCustomGeometry(matrixStackIn, RenderTypes.entityCutout(TEXTURE), (pose, consumer) ->
+                this.getParentModel().renderCitadelToBuffer(pose, consumer, packedLightIn, overlay, -1));
     }
 }

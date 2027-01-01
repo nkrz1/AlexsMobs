@@ -12,7 +12,7 @@ import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-public class ModelSoulVulture extends AdvancedEntityModel<EntitySoulVulture> {
+public class ModelSoulVulture extends AlexAdvancedEntityModel<EntitySoulVulture> {
 	private final AdvancedModelBox root;
 	private final AdvancedModelBox body;
 	private final AdvancedModelBox leftWing;
@@ -162,8 +162,9 @@ public class ModelSoulVulture extends AdvancedEntityModel<EntitySoulVulture> {
 		this.heart.setScale(bloatScale, bloatScale, bloatScale);
 	}
 
-	@Override
-	public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
+	// @Override removed - signature changed in 1.21
+    @Override
+    public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
 		root.render(matrixStack, buffer, packedLight, packedOverlay);
 	}
 

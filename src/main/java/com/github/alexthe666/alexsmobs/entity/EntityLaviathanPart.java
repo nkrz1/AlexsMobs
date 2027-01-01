@@ -1,11 +1,14 @@
 package com.github.alexthe666.alexsmobs.entity;
 
-import com.github.alexthe666.alexsmobs.AlexsMobs;
-import com.github.alexthe666.alexsmobs.message.MessageInteractMultipart;
+import com.github.alexthe666.alexsmobs.misc.AMEntityHooks;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerEntity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -21,17 +24,24 @@ import javax.annotation.Nullable;
 
 public class EntityLaviathanPart extends PartEntity<EntityLaviathan> {
 
+    @Override
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+        // No synched data for part entity
+    }
+
     private final EntityDimensions size;
     public float scale = 1;
 
     public EntityLaviathanPart(EntityLaviathan parent, float sizeX, float sizeY) {
         super(parent);
+        AMEntityHooks.assignClientPartId(this);
         this.size = EntityDimensions.scalable(sizeX, sizeY);
         this.refreshDimensions();
     }
 
     public EntityLaviathanPart(EntityLaviathan entityCachalotWhale, float sizeX, float sizeY, EntityDimensions size) {
         super(entityCachalotWhale);
+        AMEntityHooks.assignClientPartId(this);
         this.size = size;
     }
 
@@ -39,7 +49,6 @@ public class EntityLaviathanPart extends PartEntity<EntityLaviathan> {
         return true;
     }
 
-    @Override
     public Vec3 getLeashOffset() {
         return new Vec3(0.0D, (double)this.getEyeHeight() * 0.15F, (double)(this.getBbWidth() * 0.1F));
     }
@@ -48,11 +57,7 @@ public class EntityLaviathanPart extends PartEntity<EntityLaviathan> {
 
     }
 
-    @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
-        if(this.level().isClientSide && this.getParent() != null){
-            AlexsMobs.sendMSGToServer(new MessageInteractMultipart(this.getParent().getId(), hand == InteractionHand.OFF_HAND));
-        }
+    public InteractionResult getEntityInteractionResult(Player player, InteractionHand hand) {
         return this.getParent() == null ? InteractionResult.PASS : this.getParent().mobInteract(player, hand);
     }
 
@@ -76,38 +81,37 @@ public class EntityLaviathanPart extends PartEntity<EntityLaviathan> {
         return parent != null ? parent.getPickResult() : ItemStack.EMPTY;
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        return !this.isInvulnerableTo(source) && this.getParent().attackEntityPartFrom(this, source, amount);
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        EntityLaviathan parent = this.getParent();
+        if (parent != null && !parent.isInvulnerableTo(level, source)) {
+            return !this.isInvulnerableToBase(source) && parent.attackEntityPartFrom(this, source, amount);
+        }
+        return false;
     }
 
     public boolean is(Entity entityIn) {
         return this == entityIn || this.getParent() == entityIn;
     }
 
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity entity) {
         throw new UnsupportedOperationException();
     }
 
-    public EntityDimensions getDefaultDimensions(Pose poseIn) {
-        return this.size == null ? EntityDimensions.scalable(0, 0) : this.size.scale(scale);
-    }
-
-    @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-
-    }
+    // getDimensions is now final in 1.21, removed override
 
     public void tick(){
         super.tick();
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag compound) {
+    protected void readAdditionalSaveData(ValueInput compound) {
 
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag compound) {
+    protected void addAdditionalSaveData(ValueOutput compound) {
 
     }
 }

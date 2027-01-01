@@ -5,21 +5,28 @@ import com.github.alexthe666.alexsmobs.entity.EntityStradpole;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderStradpole extends MobRenderer<EntityStradpole, ModelStradpole> {
-    public static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/stradpole.png");
+public class RenderStradpole extends MobRenderer<EntityStradpole, LivingEntityRenderState, CitadelEntityModelBridge<EntityStradpole>> {
+    public static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/stradpole.png");
 
     public RenderStradpole(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelStradpole(), 0.25F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelStradpole()), 0.25F);
     }
 
-    protected void scale(EntityStradpole entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
+    }
+
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
         //matrixStackIn.scale(0.8F, 0.8F, 0.8F);
     }
 
-
-    public ResourceLocation getTextureLocation(EntityStradpole entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }

@@ -5,7 +5,7 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "alexsmobs:cockroach_wing_fragment",
           "weight": 1,
           "functions": [
@@ -17,12 +17,11 @@
               }
             },
             {
-              "function": "minecraft:enchanted_count_increase",
+              "function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting",
               "count": {
                 "min": 0,
                 "max": 1
-              },
-              "enchantment": "minecraft:looting"
+              }
             }
           ]
         }
@@ -32,20 +31,13 @@
       "name": "sombrero",
       "conditions": [
         {
-          "condition": "minecraft:random_chance_with_enchanted_bonus",
-          "enchantment": "minecraft:looting",
-          "unenchanted_chance": 0.2,
-          "enchanted_chance": {
-            "type": "minecraft:linear",
-            "base": 0.21000000000000002,
-            "per_level_above_first": 0.01
-          }
+          "condition": "minecraft:random_chance_with_enchanted_bonus", "enchantment": "minecraft:looting", "unenchanted_chance": 0.2, "enchanted_chance": { "type": "minecraft:linear", "base": 0.2, "per_level_above_first": 0.01 }
         }
       ],
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "alexsmobs:sombrero",
           "weight": 1
         }
@@ -56,7 +48,7 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "alexsmobs:maraca",
           "weight": 1,
           "functions": [

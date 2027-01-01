@@ -5,19 +5,27 @@ import com.github.alexthe666.alexsmobs.entity.EntitySeaBear;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderSeaBear extends MobRenderer<EntitySeaBear, ModelSeaBear> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/sea_bear.png");
+public class RenderSeaBear extends MobRenderer<EntitySeaBear, LivingEntityRenderState, CitadelEntityModelBridge<EntitySeaBear>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/sea_bear.png");
 
     public RenderSeaBear(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelSeaBear(), 1.2F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelSeaBear()), 1.2F);
     }
 
-    protected void scale(EntitySeaBear entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
-    public ResourceLocation getTextureLocation(EntitySeaBear entity) {
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+    }
+
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }

@@ -6,38 +6,27 @@ import net.neoforged.neoforge.common.brewing.BrewingRecipe;
 
 import javax.annotation.Nonnull;
 
+/**
+ * Matches potion inputs by item and components, not only by item id.
+ */
 public class ProperBrewingRecipe extends BrewingRecipe {
+    private final ItemStack input;
 
-    private final Ingredient input;
-    private final Ingredient ingredient;
-    private final ItemStack output;
+    public ProperBrewingRecipe(ItemStack input, Ingredient ingredient, ItemStack output) {
+        super(Ingredient.of(input.getItem()), ingredient, output);
+        this.input = input;
+    }
 
     public ProperBrewingRecipe(Ingredient input, Ingredient ingredient, ItemStack output) {
         super(input, ingredient, output);
-        this.input = input;
-        this.ingredient = ingredient;
-        this.output = output;
+        this.input = ItemStack.EMPTY;
     }
-
 
     @Override
     public boolean isInput(@Nonnull ItemStack stack) {
-        if (stack == null) {
-            return false;
-        } else {
-            ItemStack[] matchingStacks = input.getItems();
-            if (matchingStacks.length == 0) {
-                return stack.isEmpty();
-            } else {
-                for (ItemStack itemstack : matchingStacks) {
-                    if (ItemStack.isSameItem(stack, itemstack) && ItemStack.isSameItemSameComponents(itemstack, stack)) {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
+        if (!this.input.isEmpty()) {
+            return ItemStack.isSameItem(stack, this.input) && ItemStack.isSameItemSameComponents(this.input, stack);
         }
+        return super.isInput(stack);
     }
-
 }

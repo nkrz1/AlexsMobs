@@ -1,4 +1,7 @@
 package com.github.alexthe666.alexsmobs.client.render;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 
 import com.github.alexthe666.alexsmobs.client.model.ModelPotoo;
 import com.github.alexthe666.alexsmobs.entity.EntityPotoo;
@@ -13,16 +16,21 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 
-public class RenderPotoo extends MobRenderer<EntityPotoo, ModelPotoo> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/potoo.png");
+public class RenderPotoo extends MobRenderer<EntityPotoo, LivingEntityRenderState, CitadelEntityModelBridge<EntityPotoo>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/potoo.png");
 
     public RenderPotoo(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelPotoo(), 0.35F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelPotoo()),  0.35F);
+    }
+
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
     public boolean shouldRender(EntityPotoo bird, Frustum p_225626_2_, double p_225626_3_, double p_225626_5_, double p_225626_7_) {
@@ -32,7 +40,12 @@ public class RenderPotoo extends MobRenderer<EntityPotoo, ModelPotoo> {
         return super.shouldRender(bird, p_225626_2_, p_225626_3_, p_225626_5_, p_225626_7_);
     }
 
-    protected void scale(EntityPotoo eagle, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+        EntityPotoo eagle = AlexsMobsClientKeys.getLiving(state) instanceof EntityPotoo p ? p : null;
+        if (eagle == null) {
+            return;
+        }
         if(eagle.isPassenger() && eagle.getVehicle() != null) {
             if (eagle.getVehicle() instanceof Player) {
                 Player mount = (Player)eagle.getVehicle();
@@ -65,7 +78,8 @@ public class RenderPotoo extends MobRenderer<EntityPotoo, ModelPotoo> {
     }
 
 
-    public ResourceLocation getTextureLocation(EntityPotoo entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }

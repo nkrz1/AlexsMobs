@@ -1,21 +1,19 @@
 package com.github.alexthe666.alexsmobs.world;
 
 import com.github.alexthe666.alexsmobs.AlexsMobs;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.biome.Biome;
 import net.neoforged.neoforge.common.world.BiomeModifier;
 import net.neoforged.neoforge.common.world.ModifiableBiomeInfo;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 public class AMMobSpawnBiomeModifier implements BiomeModifier {
-    public static final DeferredRegister<MapCodec<? extends BiomeModifier>> BIOME_MODIFIER_SERIALIZERS = 
-            DeferredRegister.create(NeoForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, AlexsMobs.MODID);
-    
-    public static final DeferredHolder<MapCodec<? extends BiomeModifier>, MapCodec<AMMobSpawnBiomeModifier>> SERIALIZER = 
-            BIOME_MODIFIER_SERIALIZERS.register("am_mob_spawns", () -> MapCodec.unit(AMMobSpawnBiomeModifier::new));
+    public static final MapCodec<AMMobSpawnBiomeModifier> CODEC = MapCodec.unit(AMMobSpawnBiomeModifier::new);
 
     public AMMobSpawnBiomeModifier() {
     }
@@ -26,8 +24,11 @@ public class AMMobSpawnBiomeModifier implements BiomeModifier {
         }
     }
 
-    @Override
     public MapCodec<? extends BiomeModifier> codec() {
-        return SERIALIZER.get();
+        return CODEC;
+    }
+
+    public static MapCodec<AMMobSpawnBiomeModifier> makeCodec() {
+        return CODEC;
     }
 }

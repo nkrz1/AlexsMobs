@@ -11,14 +11,13 @@ public class EffectLavaVision extends MobEffect {
 
     }
 
-    @Override
-    public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-        return true;
+    public boolean applyEffectTick(LivingEntity LivingEntityIn, int amplifier) {
+            return true;
     }
 
     @Override
     public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
-        return duration > 0;
+        return true;
     }
 
     public String getDescriptionId() {

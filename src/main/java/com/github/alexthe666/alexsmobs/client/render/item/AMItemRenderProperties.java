@@ -1,12 +1,11 @@
 package com.github.alexthe666.alexsmobs.client.render.item;
 
-import com.github.alexthe666.alexsmobs.client.render.AMItemstackRenderer;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
+/**
+ * Client item extensions for items that delegate rendering to {@link com.github.alexthe666.alexsmobs.client.render.AMItemstackRenderer}
+ * via baked {@link net.minecraft.client.renderer.item.ItemModel} replacement (see {@code ClientProxy#onBakingCompleted}).
+ */
 public class AMItemRenderProperties implements IClientItemExtensions {
 
-    public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-        return new AMItemstackRenderer();
-    }
 }

@@ -10,14 +10,13 @@ public class EffectEarthquake extends MobEffect {
         super(MobEffectCategory.HARMFUL, 0XF0E9E1);
     }
 
-    @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-        return true;
+            return true;
     }
 
     @Override
     public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
-        return duration > 0;
+        return true;
     }
 
     public String getDescriptionId() {

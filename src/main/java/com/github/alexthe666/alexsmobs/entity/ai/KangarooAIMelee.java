@@ -104,12 +104,12 @@ public class KangarooAIMelee extends MeleeAttackGoal {
     }
 
     protected void checkAndPerformAttack(LivingEntity enemy, double distToEnemySqr) {
-        double d0 = getAttackReachSqr(enemy) + 5D;
+        double d0 = (this.mob.getBbWidth() * 2.0F * this.mob.getBbWidth() * 2.0F + enemy.getBbWidth()) + 5D;
         if (distToEnemySqr <= d0) {
             if(kangaroo.isInWater()){
                 float f1 = kangaroo.getYRot() * Mth.DEG_TO_RAD;
                 kangaroo.setDeltaMovement(kangaroo.getDeltaMovement().add((double)(-Mth.sin(f1) * 0.3F), 0.0D, (double)(Mth.cos(f1) * 0.3F)));
-                enemy.knockback(1F, enemy.getX() - kangaroo.getX(), enemy.getZ() - kangaroo.getZ());
+                enemy.knockback(1F, enemy.getX() - kangaroo.getX(), enemy.getZ() - kangaroo.getZ(), kangaroo.damageSources().mobAttack(kangaroo), 1.0F);
 
             }
             this.resetAttackCooldown();
@@ -125,10 +125,6 @@ public class KangarooAIMelee extends MeleeAttackGoal {
                 }
             }
         }
-    }
-
-    protected double getAttackReachSqr(LivingEntity target) {
-        return (double)(this.mob.getBbWidth() * 2.0F * this.mob.getBbWidth() * 2.0F + target.getBbWidth());
     }
 
 }

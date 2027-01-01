@@ -9,7 +9,7 @@ import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-public class ModelSugarGlider extends AdvancedEntityModel<EntitySugarGlider> {
+public class ModelSugarGlider extends AlexAdvancedEntityModel<EntitySugarGlider> {
 
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
@@ -155,6 +155,7 @@ public class ModelSugarGlider extends AdvancedEntityModel<EntitySugarGlider> {
         }
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
         if (this.young) {
@@ -165,15 +166,17 @@ public class ModelSugarGlider extends AdvancedEntityModel<EntitySugarGlider> {
             matrixStackIn.scale(0.5F, 0.5F, 0.5F);
             matrixStackIn.translate(0.0D, 1.5D, 0D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+                p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
             });
             matrixStackIn.popPose();
             this.head.setScale(1F, 1F, 1F);
+            this.head.setShouldScaleChildren(false);
         } else {
             this.head.setScale(1F, 1F, 1F);
+            this.head.setShouldScaleChildren(false);
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+                p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
             });
             matrixStackIn.popPose();
         }

@@ -3,13 +3,14 @@ package com.github.alexthe666.alexsmobs.client.particle;
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class AMParticleRegistry {
 
-    public static final DeferredRegister<ParticleType<?>> DEF_REG = DeferredRegister.create(Registries.PARTICLE_TYPE, AlexsMobs.MODID);
+    public static final DeferredRegister<ParticleType<?>> DEF_REG = DeferredRegister.create(net.minecraft.core.registries.Registries.PARTICLE_TYPE, AlexsMobs.MODID);
     
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> GUSTER_SAND_SPIN = DEF_REG.register("guster_sand_spin", ()-> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> GUSTER_SAND_SHOT = DEF_REG.register("guster_sand_shot", ()-> new SimpleParticleType(false));

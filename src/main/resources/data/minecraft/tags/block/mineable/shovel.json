@@ -1,8 +1,8 @@
 {
   "replace": false,
   "values": [
-    "alexsmobs:leafcutter_ant_chamber",
-    "alexsmobs:leafcutter_anthill",
-    "alexsmobs:banana_slug_slime_block"
+    "alexsmobs:sand_circle",
+    "alexsmobs:red_sand_circle",
+    "alexsmobs:ender_residue"
   ]
 }

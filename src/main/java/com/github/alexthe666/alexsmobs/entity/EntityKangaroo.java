@@ -1,24 +1,32 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.entity.ai.*;
-import com.github.alexthe666.alexsmobs.message.MessageKangarooEat;
-import com.github.alexthe666.alexsmobs.message.MessageKangarooInventorySync;
+import com.github.alexthe666.alexsmobs.network.MessageKangarooEat;
+import com.github.alexthe666.alexsmobs.network.MessageKangarooInventorySync;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import com.github.alexthe666.citadel.animation.Animation;
 import com.github.alexthe666.citadel.animation.AnimationHandler;
 import com.github.alexthe666.citadel.animation.IAnimatedEntity;
 import com.google.common.collect.Maps;
+import com.google.common.collect.Multimap;
+import com.mojang.serialization.DataResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -29,6 +37,8 @@ import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.JumpControl;
@@ -43,9 +53,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DispenserMenu;
-import net.minecraft.world.item.ArmorItem;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -55,13 +67,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+// NetworkHooks removed in NeoForge 1.21
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
-public class EntityKangaroo extends TamableAnimal implements ContainerListener, IAnimatedEntity, IFollower {
+public class EntityKangaroo extends TamableAnimal implements IAnimatedEntity, IFollower {
 
     public static final Animation ANIMATION_EAT_GRASS = Animation.create(30);
     public static final Animation ANIMATION_KICK = Animation.create(15);
@@ -107,13 +120,13 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
 
     }
 
-    public static <T extends Mob> boolean canKangarooSpawn(EntityType<? extends Animal> animal, LevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource random) {
+    public static <T extends Mob> boolean canKangarooSpawn(EntityType<? extends Animal> animal, LevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
         boolean spawnBlock = worldIn.getBlockState(pos.below()).is(AMTagRegistry.KANGAROO_SPAWNS);
         return spawnBlock && worldIn.getRawBrightness(pos, 0) > 8;
     }
 
     public static AttributeSupplier.Builder bakeAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 22.0D).add(Attributes.FOLLOW_RANGE, 32.0D).add(Attributes.MOVEMENT_SPEED, 0.5F).add(Attributes.ATTACK_DAMAGE, 4F);
+        return Monster.createMonsterAttributes().add(Attributes.TEMPT_RANGE, 10.0D).add(Attributes.MAX_HEALTH, 22.0D).add(Attributes.FOLLOW_RANGE, 32.0D).add(Attributes.MOVEMENT_SPEED, 0.5F).add(Attributes.ATTACK_DAMAGE, 4F);
     }
 
     @Nullable
@@ -121,22 +134,22 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         return null;
     }
     protected void tickLeash() {
-        // tickLeash() removed in 1.21 - Restored manually
+        // tickLeash removed in 1.21
         Entity lvt_1_1_ = this.getLeashHolder();
         if (lvt_1_1_ != null && lvt_1_1_.level() == this.level()) {
-            this.restrictTo(lvt_1_1_.blockPosition(), 5);
+            this.setHomeTo(lvt_1_1_.blockPosition(), 5);
             float lvt_2_1_ = this.distanceTo(lvt_1_1_);
             if (this.isSitting()) {
                 if (lvt_2_1_ > 10.0F) {
-                    this.dropLeash(true, true);
+                    this.dropLeash();
                 }
 
                 return;
             }
 
-            // onLeashDistance() removed in 1.21
+            // onLeashDistance removed in 1.21
             if (lvt_2_1_ > 10.0F) {
-                this.dropLeash(true, true);
+                this.dropLeash();
                 this.goalSelector.disableControlFlag(Goal.Flag.MOVE);
             } else if (lvt_2_1_ > 6.0F) {
                 double lvt_3_1_ = (lvt_1_1_.getX() - this.getX()) / (double) lvt_2_1_;
@@ -166,7 +179,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         return s != null && s.equalsIgnoreCase("roger");
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.kangarooSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
@@ -189,8 +202,13 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
             public boolean stillValid(Player player) {
                 return EntityKangaroo.this.isAlive() && EntityKangaroo.this.portalProcess == null;
             }
+
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                EntityKangaroo.this.resetKangarooSlots();
+            }
         };
-        kangarooInventory.addListener(this);
         if (animalchest != null) {
             int i = Math.min(animalchest.getContainerSize(), this.kangarooInventory.getContainerSize());
             for (int j = 0; j < i; ++j) {
@@ -205,10 +223,11 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
     }
 
 
-    protected void dropEquipment() {
-        super.dropEquipment();
+    @Override
+    protected void dropEquipment(ServerLevel level) {
+        super.dropEquipment(level);
         for (int i = 0; i < kangarooInventory.getContainerSize(); i++) {
-            this.spawnAtLocation(kangarooInventory.getItem(i));
+            this.spawnAtLocation(level, kangarooInventory.getItem(i));
         }
         kangarooInventory.clearContent();
     }
@@ -216,26 +235,34 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         Item item = itemstack.getItem();
-        InteractionResult type = super.mobInteract(player, hand);
+        
+        // Check taming BEFORE calling super to prevent player from eating the item
+        // In 1.21.1, use sidedSuccess to show arm swing on client while consuming item on server
         if (!isTame() && itemstack.is(AMTagRegistry.KANGAROO_TAMEABLES)) {
-            this.usePlayerItem(player, hand, itemstack);
-            this.gameEvent(GameEvent.EAT);
-            this.playSound(SoundEvents.HORSE_EAT, this.getSoundVolume(), this.getVoicePitch());
-            carrotFeedings++;
-            if (carrotFeedings > 10 && getRandom().nextInt(2) == 0 || carrotFeedings > 15) {
-                this.tame(player);
-                this.level().broadcastEntityEvent(this, (byte) 7);
-            } else {
-                this.level().broadcastEntityEvent(this, (byte) 6);
+            if (!this.level().isClientSide()) {
+                this.usePlayerItem(player, hand, itemstack);
+                this.gameEvent(GameEvent.EAT);
+                this.playSound(SoundEvents.HORSE_EAT, this.getSoundVolume(), this.getVoicePitch());
+                carrotFeedings++;
+                if (carrotFeedings > 10 && getRandom().nextInt(2) == 0 || carrotFeedings > 15) {
+                    this.tame(player);
+                    this.level().broadcastEntityEvent(this, (byte) 7);
+                } else {
+                    this.level().broadcastEntityEvent(this, (byte) 6);
+                }
             }
-            return InteractionResult.SUCCESS;
+            return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
-        if (isTame() && this.getHealth() < this.getMaxHealth() && itemstack.has(net.minecraft.core.component.DataComponents.FOOD) && itemstack.getFoodProperties(this) != null && !true /* isMeat removed */) {
-            this.usePlayerItem(player, hand, itemstack);
-            this.gameEvent(GameEvent.EAT);
-            this.playSound(SoundEvents.HORSE_EAT, this.getSoundVolume(), this.getVoicePitch());
-            this.heal(itemstack.getFoodProperties(this).nutrition());
-            return InteractionResult.SUCCESS;
+        // Now call super after taming check
+        InteractionResult type = super.mobInteract(player, hand);
+        if (isTame() && this.getHealth() < this.getMaxHealth() && itemstack.has(DataComponents.FOOD)) {
+            if (!this.level().isClientSide()) {
+                this.usePlayerItem(player, hand, itemstack);
+                this.gameEvent(GameEvent.EAT);
+                this.playSound(SoundEvents.HORSE_EAT, this.getSoundVolume(), this.getVoicePitch());
+                this.heal(itemstack.get(DataComponents.FOOD) != null ? itemstack.get(DataComponents.FOOD).nutrition() : 0);
+            }
+            return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
         InteractionResult interactionresult = itemstack.interactLivingEntity(player, this, hand);
         if (interactionresult != InteractionResult.SUCCESS && type != InteractionResult.SUCCESS && isTame() && isOwnedBy(player) && !isFood(itemstack)) {
@@ -251,7 +278,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
                 if (this.getCommand() == 3) {
                     this.setCommand(0);
                 }
-                player.displayClientMessage(Component.translatable("entity.alexsmobs.all.command_" + this.getCommand(), this.getName()), true);
+                player.sendOverlayMessage(Component.translatable("entity.alexsmobs.all.command_" + this.getCommand(), this.getName()));
                 boolean sit = this.getCommand() == 2;
                 if (sit) {
                     this.entityData.set(FORCED_SIT, true);
@@ -269,7 +296,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         return type;
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         compound.putBoolean("KangarooSitting", this.isSitting());
         compound.putBoolean("KangarooSittingForced", this.forcedSit());
@@ -279,53 +306,48 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         compound.putInt("SwordInvIndex", this.entityData.get(SWORD_INDEX));
         compound.putInt("ChestInvIndex", this.entityData.get(CHEST_INDEX));
         if (kangarooInventory != null) {
-            ListTag nbttaglist = new ListTag();
+            RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, this.level().registryAccess());
+            List<CompoundTag> slotTags = new ArrayList<>();
             for (int i = 0; i < this.kangarooInventory.getContainerSize(); ++i) {
                 ItemStack itemstack = this.kangarooInventory.getItem(i);
                 if (!itemstack.isEmpty()) {
-                    CompoundTag CompoundNBT = new CompoundTag();
-                    CompoundNBT.putByte("Slot", (byte) i);
-                    net.minecraft.nbt.Tag saved = (net.minecraft.nbt.Tag) itemstack.saveOptional(this.level().registryAccess());
-                    nbttaglist.add(saved);
+                    DataResult<Tag> enc = ItemStack.CODEC.encodeStart(ops, itemstack);
+                    Tag tag = enc.getOrThrow();
+                    if (tag instanceof CompoundTag stackTag) {
+                        stackTag.putByte("Slot", (byte) i);
+                        slotTags.add(stackTag);
+                    }
                 }
             }
-            compound.put("Items", nbttaglist);
+            compound.store("Items", CompoundTag.CODEC.listOf(), slotTags);
         }
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        this.setOrderedToSit(compound.getBoolean("KangarooSitting"));
-        this.entityData.set(FORCED_SIT, compound.getBoolean("KangarooSittingForced"));
-        this.setStanding(compound.getBoolean("Standing"));
-        this.setCommand(compound.getInt("Command"));
-        this.entityData.set(HELMET_INDEX, compound.getInt("HelmetInvIndex"));
-        this.entityData.set(SWORD_INDEX, compound.getInt("SwordInvIndex"));
-        this.entityData.set(CHEST_INDEX, compound.getInt("ChestInvIndex"));
-        if (kangarooInventory != null) {
-            ListTag nbttaglist = compound.getList("Items", 10);
-            this.initKangarooInventory();
-            for (int i = 0; i < nbttaglist.size(); ++i) {
-                CompoundTag CompoundNBT = nbttaglist.getCompound(i);
-                int j = CompoundNBT.getByte("Slot") & 255;
-                this.kangarooInventory.setItem(j, ItemStack.parseOptional(this.registryAccess(), CompoundNBT));
+        this.setOrderedToSit(compound.getBooleanOr("KangarooSitting", false));
+        this.entityData.set(FORCED_SIT, compound.getBooleanOr("KangarooSittingForced", false));
+        this.setStanding(compound.getBooleanOr("Standing", false));
+        this.setCommand(compound.getIntOr("Command", 0));
+        this.entityData.set(HELMET_INDEX, compound.getIntOr("HelmetInvIndex", 0));
+        this.entityData.set(SWORD_INDEX, compound.getIntOr("SwordInvIndex", 0));
+        this.entityData.set(CHEST_INDEX, compound.getIntOr("ChestInvIndex", 0));
+        this.initKangarooInventory();
+        compound.read("Items", CompoundTag.CODEC.listOf()).ifPresent(list -> {
+            RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, this.level().registryAccess());
+            for (CompoundTag slotTag : list) {
+                int j = slotTag.getByteOr("Slot", (byte) 0) & 255;
+                CompoundTag itemPart = slotTag.copy();
+                itemPart.remove("Slot");
+                ItemStack.CODEC.parse(ops, itemPart).result().ifPresent(stack -> this.kangarooInventory.setItem(j, stack));
             }
-        } else {
-            ListTag nbttaglist = compound.getList("Items", 10);
-            this.initKangarooInventory();
-            for (int i = 0; i < nbttaglist.size(); ++i) {
-                CompoundTag CompoundNBT = nbttaglist.getCompound(i);
-                int j = CompoundNBT.getByte("Slot") & 255;
-                this.initKangarooInventory();
-                this.kangarooInventory.setItem(j, ItemStack.parseOptional(this.registryAccess(), CompoundNBT));
-            }
-        }
+        });
         resetKangarooSlots();
     }
 
     public void openGUI(Player playerEntity) {
-        if (!this.level().isClientSide && (!this.hasPassenger(playerEntity))) {
-            ((ServerPlayer)playerEntity).openMenu( new MenuProvider() {
+        if (!this.level().isClientSide() && (!this.hasPassenger(playerEntity))) {
+            ((ServerPlayer) playerEntity).openMenu( new MenuProvider() {
                 @Override
                 public AbstractContainerMenu createMenu(int p_createMenu_1_, Inventory p_createMenu_2_, Player p_createMenu_3_) {
                     return new DispenserMenu(p_createMenu_1_, p_createMenu_2_, kangarooInventory);
@@ -397,7 +419,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         this.goalSelector.addGoal(2, new TameableAIFollowOwner(this, 1.2D, 5.0F, 2.0F, false));
         this.goalSelector.addGoal(3, new BreedGoal(this, 1D));
         this.goalSelector.addGoal(4, new AnimalAIRideParent(this, 1.25D));
-        this.goalSelector.addGoal(4, new TemptGoal(this, 1.2D, Ingredient.of(AMTagRegistry.KANGAROO_TAMEABLES), false));
+        this.goalSelector.addGoal(4, new TemptGoal(this, 1.2D, Ingredient.of(this.registryAccess().lookupOrThrow(Registries.ITEM).getOrThrow(AMTagRegistry.KANGAROO_TAMEABLES)), false));
         this.goalSelector.addGoal(5, new AnimalAIWanderRanged(this, 110, 1.2D, 10, 7));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 10.0F));
         this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
@@ -414,10 +436,8 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
     public double getPassengersRidingOffset() {
         return (double) this.getBbHeight() * 0.35F;
     }
-
-    @Override
-    public void onAddedToLevel() {
-        // onAddedToWorld removed in 1.21;
+    public void onAddedToWorld() {
+        // onAddedToWorld removed in 1.21
         updateClientInventory();
     }
 
@@ -479,7 +499,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
             sittingTime = 0;
             maxSitTime = 75 + random.nextInt(50);
         }
-        if (!this.level().isClientSide && this.getAnimation() == NO_ANIMATION && this.getCommand() != 1 && !this.isStanding() && !this.isSitting() && random.nextInt(1500) == 0) {
+        if (!this.level().isClientSide() && this.getAnimation() == NO_ANIMATION && this.getCommand() != 1 && !this.isStanding() && !this.isSitting() && random.nextInt(1500) == 0) {
             maxSitTime = 500 + random.nextInt(350);
             this.setOrderedToSit(true);
         }
@@ -493,7 +513,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         if (this.forcedSit() && !this.isVehicle() && this.isTame()) {
             this.setOrderedToSit(true);
         }
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             if (tickCount == 1) {
                 updateClientInventory();
             }
@@ -514,16 +534,16 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
                     ItemStack foodStack = ItemStack.EMPTY;
                     for (int i = 0; i < this.kangarooInventory.getContainerSize(); i++) {
                         ItemStack stack = this.kangarooInventory.getItem(i);
-                        if (stack.has(net.minecraft.core.component.DataComponents.FOOD) && stack.getFoodProperties(this) != null && !true /* isMeat removed */) {
+                        if (stack.has(DataComponents.FOOD) && stack.get(DataComponents.FOOD) != null) {
                             foodStack = stack;
                         }
                     }
-                    if (!foodStack.isEmpty() && foodStack.getFoodProperties(this) != null) {
+                    if (!foodStack.isEmpty() && foodStack.get(DataComponents.FOOD) != null) {
                         AlexsMobs.sendMSGToAll(new MessageKangarooEat(this.getId(), foodStack));
-                        this.heal(foodStack.getFoodProperties(this).nutrition() * 2);
+                        this.heal(foodStack.get(DataComponents.FOOD).nutrition() * 2);
                         foodStack.shrink(1);
                         this.gameEvent(GameEvent.EAT);
-                        this.playSound(SoundEvents.GENERIC_EAT, this.getSoundVolume(), this.getVoicePitch());
+                        this.playSound(SoundEvents.GENERIC_EAT.value(), this.getSoundVolume(), this.getVoicePitch());
                     }
                 }
             }
@@ -539,18 +559,24 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         if (attackTarget != null && this.hasLineOfSight(attackTarget)) {
             if (distanceTo(attackTarget) < attackTarget.getBbWidth() + this.getBbWidth() + 1) {
                 if (this.getAnimation() == ANIMATION_KICK && this.getAnimationTick() == 8) {
-                    attackTarget.knockback(1.3F, Mth.sin(this.getYRot() * Mth.DEG_TO_RAD), -Mth.cos(this.getYRot() * Mth.DEG_TO_RAD));
-                    this.doHurtTarget(this.getTarget());
+                    attackTarget.knockback(1.3F, Mth.sin(this.getYRot() * Mth.DEG_TO_RAD), -Mth.cos(this.getYRot() * Mth.DEG_TO_RAD), this.damageSources().mobAttack(this), 1.0F);
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        this.doHurtTarget(serverLevel, this.getTarget());
+                    }
                 }
                 if ((this.getAnimation() == ANIMATION_PUNCH_L) && this.getAnimationTick() == 6) {
                     float rot = getYRot() + 90;
-                    attackTarget.knockback(0.85F, Mth.sin(rot * Mth.DEG_TO_RAD), -Mth.cos(rot * Mth.DEG_TO_RAD));
-                    this.doHurtTarget(this.getTarget());
+                    attackTarget.knockback(0.85F, Mth.sin(rot * Mth.DEG_TO_RAD), -Mth.cos(rot * Mth.DEG_TO_RAD), this.damageSources().mobAttack(this), 1.0F);
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        this.doHurtTarget(serverLevel, this.getTarget());
+                    }
                 }
                 if ((this.getAnimation() == ANIMATION_PUNCH_R) && this.getAnimationTick() == 6) {
                     float rot = getYRot() - 90;
-                    attackTarget.knockback(0.85F, Mth.sin(rot * Mth.DEG_TO_RAD), -Mth.cos(rot * Mth.DEG_TO_RAD));
-                    this.doHurtTarget(this.getTarget());
+                    attackTarget.knockback(0.85F, Mth.sin(rot * Mth.DEG_TO_RAD), -Mth.cos(rot * Mth.DEG_TO_RAD), this.damageSources().mobAttack(this), 1.0F);
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        this.doHurtTarget(serverLevel, this.getTarget());
+                    }
                 }
             }
             this.lookAt(attackTarget, 360, 360);
@@ -578,15 +604,16 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         if (clientArmorCooldown > 0) {
             clientArmorCooldown--;
         }
-        if (tickCount > 5 && !this.level().isClientSide && clientArmorCooldown == 0 && this.isTame()) {
+        if (tickCount > 5 && !this.level().isClientSide() && clientArmorCooldown == 0 && this.isTame()) {
             this.updateClientInventory();
             clientArmorCooldown = 20;
         }
         AnimationHandler.INSTANCE.updateAnimations(this);
     }
 
-    public boolean doHurtTarget(Entity entityIn) {
-        boolean prev = super.doHurtTarget(entityIn);
+    @Override
+    public boolean doHurtTarget(ServerLevel level, Entity entityIn) {
+        boolean prev = super.doHurtTarget(level, entityIn);
         if (prev) {
             if (!this.getMainHandItem().isEmpty()) {
                 damageItem(this.getMainHandItem());
@@ -595,8 +622,9 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         return prev;
     }
 
-    public boolean hurt(DamageSource src, float amount) {
-        boolean prev = super.hurt(src, amount);
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource src, float amount) {
+        boolean prev = super.hurtServer(level, src, amount);
         if (prev) {
             if (!this.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
                 damageItem(this.getItemBySlot(EquipmentSlot.HEAD));
@@ -610,18 +638,20 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
 
     private void damageItem(ItemStack stack) {
         if (stack != null) {
-            stack.hurtAndBreak(1, this, EquipmentSlot.MAINHAND);
+            stack.hurtAndBreak(1, this, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
             if (stack.getDamageValue() <= 0) {
                 stack.shrink(1);
             }
         }
     }
 
-    public boolean isInvulnerableTo(DamageSource source) {
-        return super.isInvulnerableTo(source) || source.is(DamageTypes.IN_WALL);
+    @Override
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        return super.isInvulnerableTo(level, source) || source.is(DamageTypes.IN_WALL);
     }
 
-    public boolean isAlliedTo(Entity entityIn) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
         if (this.isTame()) {
             LivingEntity livingentity = this.getOwner();
             if (entityIn == livingentity) {
@@ -635,7 +665,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
             }
         }
 
-        return super.isAlliedTo(entityIn);
+        return super.considersEntityAsAlly(entityIn);
     }
 
     public MoveControl getMoveControl() {
@@ -695,9 +725,9 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         return false;
     }
 
-    public void customServerAiStep() {
-        super.customServerAiStep();
-        tickLeash();
+    @Override
+    public void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
 
         if (this.currentMoveTypeDuration > 0) {
             --this.currentMoveTypeDuration;
@@ -781,7 +811,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverWorld, AgeableMob ageableEntity) {
-        return AMEntityRegistry.KANGAROO.get().create(serverWorld);
+        return AMEntityRegistry.KANGAROO.get().create(serverWorld, EntitySpawnReason.BREEDING);
     }
 
     public void setMovementSpeed(double newSpeed) {
@@ -806,7 +836,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
     }
 
     public void resetKangarooSlots() {
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             int swordIndex = -1;
             double swordDamage = 0;
             int helmetIndex = -1;
@@ -824,16 +854,16 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
                     if (stack.getItem().canEquip(stack, EquipmentSlot.HEAD, this)  && !this.isBaby() && helmetIndex == -1) {
                         helmetIndex = i;
                     }
-                    if (stack.getItem() instanceof ArmorItem && !this.isBaby()) {
-                        ArmorItem armorItem = (ArmorItem) stack.getItem();
-                        if (armorItem.getEquipmentSlot() == EquipmentSlot.HEAD) {
+                    Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+                    if (equippable != null && !this.isBaby()) {
+                        if (equippable.slot() == EquipmentSlot.HEAD) {
                             double prot = getProtectionForItem(stack, EquipmentSlot.HEAD);
                             if (prot > 0 && prot > helmetArmor) {
                                 helmetArmor = prot;
                                 helmetIndex = i;
                             }
                         }
-                        if (armorItem.getEquipmentSlot() == EquipmentSlot.CHEST) {
+                        if (equippable.slot() == EquipmentSlot.CHEST) {
                             double prot = getProtectionForItem(stack, EquipmentSlot.CHEST);
                             if (prot > 0 && prot > chestplateArmor) {
                                 chestplateArmor = prot;
@@ -851,17 +881,53 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
     }
 
     private void updateClientInventory() {
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             for (int i = 0; i < 9; i++) {
                 AlexsMobs.sendMSGToAll(new MessageKangarooInventorySync(this.getId(), i, kangarooInventory.getItem(i)));
             }
         }
     }
 
+    @Nullable
+    private Map<EquipmentSlot, ItemStack> collectEquipmentChanges() {
+        Map<EquipmentSlot, ItemStack> map = null;
+
+        for (EquipmentSlot equipmentslottype : EquipmentSlot.values()) {
+            ItemStack itemstack;
+            switch (equipmentslottype.getType()) {
+                case HAND -> itemstack = this.getItemInHand(equipmentslottype);
+                case HUMANOID_ARMOR, ANIMAL_ARMOR -> itemstack = this.getArmorInSlot(equipmentslottype);
+                default -> {
+                    continue;
+                }
+            }
+
+            ItemStack itemstack1 = this.getItemBySlot(equipmentslottype);
+            if (!ItemStack.matches(itemstack1, itemstack)) {
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent(this, equipmentslottype, itemstack, itemstack1));
+                if (map == null) {
+                    map = Maps.newEnumMap(EquipmentSlot.class);
+                }
+
+                map.put(equipmentslottype, itemstack1);
+                if (!itemstack.isEmpty()) {
+                    // Attribute modifiers API: equipment sync handled via component-backed attributes on ItemStack
+                    // this.getAttributes().removeAttributeModifiers(itemstack.getAttributeModifiers());
+                }
+
+                if (!itemstack1.isEmpty()) {
+                    // this.getAttributes().addTransientAttributeModifiers(itemstack1.getAttributeModifiers());
+                }
+            }
+        }
+
+        return map;
+    }
+
     public ItemStack getItemBySlot(EquipmentSlot slotIn) {
         return switch (slotIn.getType()) {
             case HAND -> getItemInHand(slotIn);
-            case HUMANOID_ARMOR -> getArmorInSlot(slotIn);
+            case HUMANOID_ARMOR, ANIMAL_ARMOR -> getArmorInSlot(slotIn);
             default -> ItemStack.EMPTY;
         };
     }
@@ -878,12 +944,12 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
     }
 
     public double getDamageForItem(ItemStack itemStack) {
-        // getAttributeModifiers changed in 1.21 - returns ItemAttributeModifiers
+        // 1.21: Use ItemAttributeModifiers component
         var modifiers = itemStack.getAttributeModifiers();
-        if (!modifiers.modifiers().isEmpty()) {
+        if (modifiers != null && !modifiers.modifiers().isEmpty()) {
             double d = 0;
             for (var entry : modifiers.modifiers()) {
-                if (entry.attribute().equals(Attributes.ATTACK_DAMAGE)) {
+                if (entry.attribute().value() == Attributes.ATTACK_DAMAGE) {
                     d += entry.modifier().amount();
                 }
             }
@@ -894,12 +960,12 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
 
 
     public double getProtectionForItem(ItemStack itemStack, EquipmentSlot type) {
-        // getAttributeModifiers changed in 1.21 - returns ItemAttributeModifiers
+        // 1.21: Use ItemAttributeModifiers component
         var modifiers = itemStack.getAttributeModifiers();
-        if (!modifiers.modifiers().isEmpty()) {
+        if (modifiers != null && !modifiers.modifiers().isEmpty()) {
             double d = 0;
             for (var entry : modifiers.modifiers()) {
-                if (entry.attribute().equals(Attributes.ARMOR)) {
+                if (entry.attribute().value() == Attributes.ARMOR) {
                     d += entry.modifier().amount();
                 }
             }
@@ -917,7 +983,7 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
             }
         }
 
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             this.level().broadcastEntityEvent(this, (byte) 1);
         }
 
@@ -935,8 +1001,6 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
         }
 
     }
-
-    @OnlyIn(Dist.CLIENT)
     public void handleEntityEvent(byte id) {
         if (id == 1) {
             this.spawnSprintParticle();
@@ -950,11 +1014,6 @@ public class EntityKangaroo extends TamableAnimal implements ContainerListener, 
     @Override
     public boolean shouldFollow() {
         return this.getCommand() == 1;
-    }
-
-    @Override
-    public void containerChanged(Container iInventory) {
-        this.resetKangarooSlots();
     }
 
     static class MoveHelperController extends MoveControl {
