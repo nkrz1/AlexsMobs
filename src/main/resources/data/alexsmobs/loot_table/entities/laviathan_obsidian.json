@@ -5,7 +5,7 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "minecraft:obsidian",
           "weight": 1,
           "functions": [
@@ -13,16 +13,18 @@
               "function": "set_count",
               "count": {
                 "min": 0,
-                "max": 3
+                "max": 3,
+                "type": "minecraft:uniform"
               }
             },
             {
               "function": "minecraft:enchanted_count_increase",
+              "enchantment": "minecraft:looting",
               "count": {
                 "min": 0,
-                "max": 1
-              },
-              "enchantment": "minecraft:looting"
+                "max": 1,
+                "type": "minecraft:uniform"
+              }
             }
           ]
         }
@@ -33,7 +35,7 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "minecraft:blackstone",
           "weight": 1,
           "functions": [
@@ -41,16 +43,18 @@
               "function": "set_count",
               "count": {
                 "min": 0,
-                "max": 3
+                "max": 3,
+                "type": "minecraft:uniform"
               }
             },
             {
               "function": "minecraft:enchanted_count_increase",
+              "enchantment": "minecraft:looting",
               "count": {
                 "min": 0,
-                "max": 1
-              },
-              "enchantment": "minecraft:looting"
+                "max": 1,
+                "type": "minecraft:uniform"
+              }
             }
           ]
         }

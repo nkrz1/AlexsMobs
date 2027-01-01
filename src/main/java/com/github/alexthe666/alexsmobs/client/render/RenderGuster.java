@@ -1,64 +1,79 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelGuster;
 import com.github.alexthe666.alexsmobs.entity.EntityGuster;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.client.renderer.entity.layers.EyesLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
-import javax.annotation.Nullable;
-
-public class RenderGuster extends MobRenderer<EntityGuster, ModelGuster> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/guster.png");
-    private static final ResourceLocation TEXTURE_GOOGLY = ResourceLocation.parse("alexsmobs:textures/entity/guster_silly.png");
-    private static final ResourceLocation TEXTURE_EYES = ResourceLocation.parse("alexsmobs:textures/entity/guster_eye.png");
-    private static final ResourceLocation TEXTURE_RED = ResourceLocation.parse("alexsmobs:textures/entity/guster_red.png");
-    private static final ResourceLocation TEXTURE_SOUL = ResourceLocation.parse("alexsmobs:textures/entity/guster_soul.png");
-    private static final ResourceLocation TEXTURE_SOUL_EYES = ResourceLocation.parse("alexsmobs:textures/entity/guster_eye_soul.png");
+public class RenderGuster extends MobRenderer<EntityGuster, LivingEntityRenderState, CitadelEntityModelBridge<EntityGuster>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/guster.png");
+    private static final Identifier TEXTURE_GOOGLY = Identifier.parse("alexsmobs:textures/entity/guster_silly.png");
+    private static final Identifier TEXTURE_EYES = Identifier.parse("alexsmobs:textures/entity/guster_eye.png");
+    private static final Identifier TEXTURE_RED = Identifier.parse("alexsmobs:textures/entity/guster_red.png");
+    private static final Identifier TEXTURE_SOUL = Identifier.parse("alexsmobs:textures/entity/guster_soul.png");
+    private static final Identifier TEXTURE_SOUL_EYES = Identifier.parse("alexsmobs:textures/entity/guster_eye_soul.png");
 
     public RenderGuster(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelGuster(), 0.25F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelGuster()), 0.25F);
         this.addLayer(new GusterEyesLayer(this));
     }
 
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
+    }
+
     @Nullable
-    protected RenderType getRenderType(EntityGuster p_230496_1_, boolean p_230496_2_, boolean p_230496_3_, boolean p_230496_4_) {
-        ResourceLocation resourcelocation = this.getTextureLocation(p_230496_1_);
-        if (p_230496_3_) {
-            return RenderType.entityTranslucent(resourcelocation);
-        } else if (p_230496_2_) {
-            return RenderType.entityTranslucent(resourcelocation);
+    @Override
+    protected RenderType getRenderType(LivingEntityRenderState state, boolean normal, boolean invis, boolean outline) {
+        Identifier tex = this.getTextureLocation(state);
+        if (invis) {
+            return RenderTypes.entityTranslucent(tex);
+        } else if (normal) {
+            return RenderTypes.entityTranslucent(tex);
         } else {
-            return p_230496_4_ ? RenderType.outline(resourcelocation) : null;
+            return outline ? RenderTypes.outline(tex) : null;
         }
     }
 
-
-    public ResourceLocation getTextureLocation(EntityGuster entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
+        EntityGuster entity = AlexsMobsClientKeys.getLiving(state) instanceof EntityGuster g ? g : null;
+        if (entity == null) {
+            return TEXTURE;
+        }
         return entity.isGooglyEyes() ? TEXTURE_GOOGLY : entity.getVariant() == 2 ? TEXTURE_SOUL : entity.getVariant() == 1 ? TEXTURE_RED : TEXTURE;
     }
 
-    static class GusterEyesLayer extends EyesLayer<EntityGuster, ModelGuster> {
+    static class GusterEyesLayer extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityGuster>> {
 
         public GusterEyesLayer(RenderGuster p_i50928_1_) {
             super(p_i50928_1_);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntityGuster entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            if(!entitylivingbaseIn.isGooglyEyes()){
-                VertexConsumer ivertexbuilder = bufferIn.getBuffer(entitylivingbaseIn.getVariant() == 2 ? AMRenderTypes.getEyesNoCull(TEXTURE_SOUL_EYES) : AMRenderTypes.getEyesNoCull(TEXTURE_EYES));
-                this.getParentModel().renderToBuffer(matrixStackIn, ivertexbuilder, 15728640, OverlayTexture.NO_OVERLAY, -1);
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntityGuster entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntityGuster g ? g : null;
+            if (entitylivingbaseIn == null || entitylivingbaseIn.isGooglyEyes()) {
+                return;
             }
-        }
-
-        public RenderType renderType() {
-            return AMRenderTypes.getEyesNoCull(TEXTURE_EYES);
+            this.getParentModel().setupAnim(state);
+            RenderType eyeType = entitylivingbaseIn.getVariant() == 2 ? AMRenderTypes.getEyesNoCull(TEXTURE_SOUL_EYES) : AMRenderTypes.getEyesNoCull(TEXTURE_EYES);
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+            collector.submitCustomGeometry(matrixStackIn, eyeType, (pose, ivertexbuilder) ->
+                this.getParentModel().renderCitadelToBuffer(pose, ivertexbuilder, 15728640, overlay, -1)
+            );
         }
     }
 }

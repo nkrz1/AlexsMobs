@@ -3,7 +3,9 @@
     "icon": {
       "id": "citadel:effect_item",
       "components": {
-        "citadel:display_effect": "alexsmobs:ender_flu"
+        "citadel:effect_item_display": {
+          "effect": "alexsmobs:ender_flu"
+        }
       }
     },
     "title": {

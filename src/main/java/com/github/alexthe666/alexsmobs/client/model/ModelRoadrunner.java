@@ -11,7 +11,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
-public class ModelRoadrunner extends AdvancedEntityModel<EntityRoadrunner> {
+public class ModelRoadrunner extends AlexAdvancedEntityModel<EntityRoadrunner> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox left_wing;
@@ -130,7 +130,7 @@ public class ModelRoadrunner extends AdvancedEntityModel<EntityRoadrunner> {
         float idleSpeed = 0.1F;
         float idleDegree = 0.4F;
         float runProgress = 5F * limbSwingAmount;
-        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         boolean spinnyLegs = limbSwingAmount > 0.5F && entityIn.isMeep();
         float biteProgress = entityIn.prevAttackProgress + (entityIn.attackProgress - entityIn.prevAttackProgress) * partialTick;
         progressRotationPrev(neck, biteProgress, Maths.rad(55), 0, 0, 5F);
@@ -153,7 +153,7 @@ public class ModelRoadrunner extends AdvancedEntityModel<EntityRoadrunner> {
         this.right_foot.rotateAngleX = -(right_leg.rotateAngleX + right_knee.rotateAngleX + body.rotateAngleX) - (float)(Math.PI/ 2F);
         this.left_leg.rotationPointY += 1.5F * (float) (Math.sin((double) (limbSwing * walkSpeed) + 2) * (double) limbSwingAmount * (double) walkDegree - (double) (limbSwingAmount * walkDegree));
         this.right_leg.rotationPointY += 1.5F * (float) (Math.sin(-(double) (limbSwing * walkSpeed) - 2) * (double) limbSwingAmount * (double) walkDegree - (double) (limbSwingAmount * walkDegree));
-        float partialTicks = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float f = Mth.lerp(partialTicks, entityIn.oFlap, entityIn.wingRotation);
         float f1 = Mth.lerp(partialTicks, entityIn.oFlapSpeed, entityIn.destPos);
         float wingSwing = (Mth.sin(f) + 1.0F) * f1;
@@ -183,6 +183,7 @@ public class ModelRoadrunner extends AdvancedEntityModel<EntityRoadrunner> {
         }
     }
 
+    @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
         if (this.young) {
             float f = 1.75F;
@@ -192,14 +193,14 @@ public class ModelRoadrunner extends AdvancedEntityModel<EntityRoadrunner> {
             matrixStackIn.scale(0.5F, 0.5F, 0.5F);
             matrixStackIn.translate(0.0D, 1.5D, 0.125D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
             neck.setScale(1, 1, 1);
         } else {
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
         }

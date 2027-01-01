@@ -13,7 +13,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 
-public class ModelKomodoDragon extends AdvancedEntityModel<EntityKomodoDragon> {
+public class ModelKomodoDragon extends AlexAdvancedEntityModel<EntityKomodoDragon> {
 	private final AdvancedModelBox root;
 	private final AdvancedModelBox body;
 	private final AdvancedModelBox neck;
@@ -117,7 +117,7 @@ public class ModelKomodoDragon extends AdvancedEntityModel<EntityKomodoDragon> {
 		float idleDegree = 0.7F;
 		float walkSpeed = 0.5F;
 		float walkDegree = 0.7F;
-		float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
 		float sitProgress = entityIn.prevSitProgress + (entityIn.sitProgress - entityIn.prevSitProgress) * partialTick;
 		float jostleProgress = entityIn.prevJostleProgress + (entityIn.jostleProgress - entityIn.prevJostleProgress) * partialTick;
 		float jostleAngle = entityIn.prevJostleAngle + (entityIn.getJostleAngle() - entityIn.prevJostleAngle) * partialTick;
@@ -196,7 +196,8 @@ public class ModelKomodoDragon extends AdvancedEntityModel<EntityKomodoDragon> {
 
 	}
 
-	public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
+	@Override
+    public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
 		if (this.young) {
 			float f = 1.75F;
 			head.setScale(f, f, f);
@@ -205,14 +206,14 @@ public class ModelKomodoDragon extends AdvancedEntityModel<EntityKomodoDragon> {
 			matrixStackIn.scale(0.35F, 0.35F, 0.35F);
 			matrixStackIn.translate(0.0D, 2.75D, 0.125D);
 			parts().forEach((p_228292_8_) -> {
-				p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+				p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
 			});
 			matrixStackIn.popPose();
 			head.setScale(1, 1, 1);
 		} else {
 			matrixStackIn.pushPose();
 			parts().forEach((p_228290_8_) -> {
-				p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+				p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
 			});
 			matrixStackIn.popPose();
 		}
@@ -227,6 +228,29 @@ public class ModelKomodoDragon extends AdvancedEntityModel<EntityKomodoDragon> {
 	@Override
 	public Iterable<AdvancedModelBox> getAllParts() {
 		return ImmutableList.of(root, body, tail2, tail1, left_leg, right_leg, left_shoulder, right_shoulder, left_arm, right_arm, left_hip, right_hip, neck, head, tongue);
+	}
+
+	/** Copies live pose from another komodo model (same mesh layout), used by {@link com.github.alexthe666.alexsmobs.client.render.RenderKomodoDragon.LayerSaddle}. */
+	public void copyPropertiesTo(ModelKomodoDragon target) {
+		java.util.Iterator<AdvancedModelBox> src = this.getAllParts().iterator();
+		java.util.Iterator<AdvancedModelBox> dst = target.getAllParts().iterator();
+		while (src.hasNext() && dst.hasNext()) {
+			AdvancedModelBox from = src.next();
+			AdvancedModelBox to = dst.next();
+			to.rotateAngleX = from.rotateAngleX;
+			to.rotateAngleY = from.rotateAngleY;
+			to.rotateAngleZ = from.rotateAngleZ;
+			to.rotationPointX = from.rotationPointX;
+			to.rotationPointY = from.rotationPointY;
+			to.rotationPointZ = from.rotationPointZ;
+			to.offsetX = from.offsetX;
+			to.offsetY = from.offsetY;
+			to.offsetZ = from.offsetZ;
+			to.scaleX = from.scaleX;
+			to.scaleY = from.scaleY;
+			to.scaleZ = from.scaleZ;
+			to.scaleChildren = from.scaleChildren;
+		}
 	}
 
 	public void setRotationAngle(AdvancedModelBox AdvancedModelBox, float x, float y, float z) {

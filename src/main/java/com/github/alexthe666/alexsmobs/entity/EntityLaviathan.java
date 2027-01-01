@@ -1,24 +1,28 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import com.github.alexthe666.alexsmobs.misc.AMEntityHooks;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.entity.ai.*;
 import com.github.alexthe666.alexsmobs.entity.util.Maths;
 import com.github.alexthe666.alexsmobs.item.AMItemRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMAdvancementTriggerRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMBlockPos;
+import com.github.alexthe666.alexsmobs.misc.AMLoot;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import com.google.common.collect.Sets;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -33,13 +37,12 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.BreedGoal;
-import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.TemptGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.WaterAnimal;
+import net.minecraft.world.entity.animal.fish.WaterAnimal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -47,6 +50,7 @@ import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.neoforged.neoforge.common.crafting.CompoundIngredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
@@ -56,7 +60,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.pathfinder.PathType;
-import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -66,7 +69,6 @@ import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.fluids.FluidType;
 
 import javax.annotation.Nullable;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -85,7 +87,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
     private static final Predicate<EntityCrimsonMosquito> HEALTHY_MOSQUITOES = (mob) -> {
         return mob.isAlive() && mob.getHealth() > 0 && !mob.isSick();
     };
-    public static final ResourceKey<LootTable> OBSIDIAN_LOOT = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath("alexsmobs", "entities/laviathan_obsidian"));
+    public static final Identifier OBSIDIAN_LOOT = Identifier.fromNamespaceAndPath("alexsmobs", "entities/laviathan_obsidian");
     public final EntityLaviathanPart headPart;
     public final EntityLaviathanPart neckPart1;
     public final EntityLaviathanPart neckPart2;
@@ -117,11 +119,11 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
 
     protected EntityLaviathan(EntityType<? extends Animal> entityType, Level level) {
         super(entityType, level);
+        // setMaxUpStep removed in 1.21
         this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.setPathfindingMalus(PathType.WATER_BORDER, 0.0F);
         this.setPathfindingMalus(PathType.LAVA, 0.0F);
-        this.setPathfindingMalus(PathType.DANGER_FIRE, 0.0F);
-        this.setPathfindingMalus(PathType.DAMAGE_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.DAMAGE_CAUTIOUS, 0.0F);
         this.headPart = new EntityLaviathanPart(this, 1.2F, 0.9F);
         this.neckPart1 = new EntityLaviathanPart(this, 0.9F, 0.9F);
         this.neckPart2 = new EntityLaviathanPart(this, 0.9F, 0.9F);
@@ -138,11 +140,11 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         switchNavigator(true);
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.laviathanSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
-    public static boolean canLaviathanSpawn(EntityType<EntityLaviathan> p_234314_0_, LevelAccessor p_234314_1_, MobSpawnType p_234314_2_, BlockPos p_234314_3_, RandomSource p_234314_4_) {
+    public static boolean canLaviathanSpawn(EntityType<EntityLaviathan> p_234314_0_, LevelAccessor p_234314_1_, EntitySpawnReason p_234314_2_, BlockPos p_234314_3_, RandomSource p_234314_4_) {
         BlockPos.MutableBlockPos blockpos$mutable = p_234314_3_.mutable();
         do {
             blockpos$mutable.move(Direction.UP);
@@ -162,17 +164,21 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         return AMSoundRegistry.LAVIATHAN_HURT.get();
     }
 
-    @Nullable
-    protected ResourceKey<LootTable> getDefaultLootTable() {
-        return this.isObsidian() ? OBSIDIAN_LOOT : super.getDefaultLootTable();
+    @Override
+    protected void dropFromLootTable(ServerLevel level, DamageSource source, boolean playerKilled) {
+        if (this.isObsidian()) {
+            this.dropFromLootTable(level, source, playerKilled, AMLoot.of(OBSIDIAN_LOOT));
+        } else {
+            super.dropFromLootTable(level, source, playerKilled);
+        }
     }
 
     public static AttributeSupplier.Builder bakeAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 60D).add(Attributes.ATTACK_DAMAGE, 1.0D).add(Attributes.ARMOR, 10D).add(Attributes.MOVEMENT_SPEED, 0.3F).add(Attributes.KNOCKBACK_RESISTANCE, 1.0D).add(Attributes.STEP_HEIGHT, 1.1D);
+        return Monster.createMonsterAttributes().add(Attributes.TEMPT_RANGE, 10.0D).add(Attributes.MAX_HEALTH, 60D).add(Attributes.ATTACK_DAMAGE, 1.0D).add(Attributes.ARMOR, 10D).add(Attributes.MOVEMENT_SPEED, 0.3F).add(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
     }
 
     public boolean canBeCollidedWith() {
-        return this.isAlive();
+        return AMEntityHooks.isFullyConstructed(this) && this.isAlive();
     }
 
     protected boolean canAddPassenger(Entity p_38390_) {
@@ -226,7 +232,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         if (interactionresult != InteractionResult.SUCCESS && type != InteractionResult.SUCCESS && !isFood(itemstack) && this.hasBodyGear()) {
             if (!this.isBaby()) {
                 if (!player.isShiftKeyDown()) {
-                    if (!this.level().isClientSide) {
+                    if (!this.level().isClientSide()) {
                         player.startRiding(this);
                     }
                 } else {
@@ -308,7 +314,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         int rayTrace = getSeatRaytrace(entity);
         if (rayTrace >= 0 && rayTrace < 4) {
             if (riderPositionMap[rayTrace] != null) {
-                if (!this.level().isClientSide && level() instanceof ServerLevel) {
+                if (!this.level().isClientSide() && level() instanceof ServerLevel) {
                     Entity kickOff = ((ServerLevel) this.level()).getEntity(riderPositionMap[rayTrace]);
                     riderPositionMap[rayTrace] = null;
                     if (kickOff != null) {
@@ -321,7 +327,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         }
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         compound.putBoolean("Obsidian", this.isObsidian());
         compound.putBoolean("HeadGear", this.hasHeadGear());
@@ -329,12 +335,12 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         compound.putInt("ChillTime", this.getChillTime());
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        this.setObsidian(compound.getBoolean("Obsidian"));
-        this.setHeadGear(compound.getBoolean("HeadGear"));
-        this.setBodyGear(compound.getBoolean("BodyGear"));
-        this.setChillTime(compound.getInt("ChillTime"));
+        this.setObsidian(compound.getBooleanOr("Obsidian", false));
+        this.setHeadGear(compound.getBooleanOr("HeadGear", false));
+        this.setBodyGear(compound.getBooleanOr("BodyGear", false));
+        this.setChillTime(compound.getIntOr("ChillTime", 0));
     }
 
     public void positionRider(Entity passenger, Entity.MoveFunction moveFunc) {
@@ -344,8 +350,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
                 passenger.stopRiding();
             } else {
                 EntityLaviathanPart seat = seatParts[posit];
-                double passengerYOffset = passenger instanceof Player ? -0.35D : 0.0D;
-                passenger.setPos(seat.getX(), this.getY() + this.getPassengersRidingOffset() + passengerYOffset, seat.getZ());
+                passenger.setPos(seat.getX(), this.getY() + this.getBbHeight() * 0.75 + 0, seat.getZ());
             }
         }
     }
@@ -357,17 +362,14 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         return (double) this.getBbHeight() - 0.4F;
     }
 
-    protected void dropEquipment() {
-        super.dropEquipment();
+    @Override
+    protected void dropEquipment(ServerLevel level) {
+        super.dropEquipment(level);
         if (this.hasBodyGear()) {
-            if (!this.level().isClientSide) {
-                this.spawnAtLocation(AMItemRegistry.STRADDLE_SADDLE.get());
-            }
+            this.spawnAtLocation(level, AMItemRegistry.STRADDLE_SADDLE.get());
         }
         if (this.hasHeadGear()) {
-            if (!this.level().isClientSide) {
-                this.spawnAtLocation(AMItemRegistry.STRADDLE_HELMET.get());
-            }
+            this.spawnAtLocation(level, AMItemRegistry.STRADDLE_HELMET.get());
         }
         this.setBodyGear(false);
         this.setHeadGear(false);
@@ -396,8 +398,10 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
                 return super.canUse() && !EntityLaviathan.this.hasHeadGear();
             }
         });
-        this.goalSelector.addGoal(1, new LaviathanBreedGoal(this, 1.0D));
-        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, Ingredient.fromValues(Stream.of(new Ingredient.TagValue(AMTagRegistry.LAVIATHAN_BREEDABLES), new Ingredient.TagValue(AMTagRegistry.LAVIATHAN_FOODSTUFFS))), false));
+        this.goalSelector.addGoal(1, new BreedGoal(this, 1.0D));
+        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, CompoundIngredient.of(
+                Ingredient.of(this.registryAccess().lookupOrThrow(Registries.ITEM).getOrThrow(AMTagRegistry.LAVIATHAN_BREEDABLES)),
+                Ingredient.of(this.registryAccess().lookupOrThrow(Registries.ITEM).getOrThrow(AMTagRegistry.LAVIATHAN_FOODSTUFFS))), false));
         this.goalSelector.addGoal(4, new AnimalAIFindWaterLava(this, 1.0D));
         this.goalSelector.addGoal(5, new LaviathanAIRandomSwimming(this, 1.0D, 22) {
             @Override
@@ -415,7 +419,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
     }
 
     protected float getBlockSpeedFactor() {
-        return shouldSwim() || false /* onSoulSpeedBlock removed */ ? 1.0F : super.getBlockSpeedFactor();
+        return shouldSwim() || false /* TODO 1.21: onSoulSpeedBlock removed */ ? 1.0F : super.getBlockSpeedFactor();
     }
 
     public float getWalkTargetValue(BlockPos pos, LevelReader worldIn) {
@@ -466,6 +470,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         super.tickRidden(player, vec3);
         this.setRot(player.getYRot(), player.getXRot() * 0.5F);
         this.setYHeadRot(player.getYHeadRot());
+        // setMaxUpStep removed in 1.21
         this.setTarget(null);
     }
 
@@ -478,8 +483,9 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         return type == NeoForgeMod.WATER_TYPE.value() || type == NeoForgeMod.LAVA_TYPE.value() ? 1.0F : super.getFluidMotionScale(type);
     }
 
-    public boolean hurt(DamageSource source, float amount) {
-        boolean prev = super.hurt(source, amount);
+    @Override
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel level, DamageSource source, float amount) {
+        boolean prev = super.hurtServer(level, source, amount);
         if (prev && source.getEntity() != null) {
             int fleeTime = 100 + getRandom().nextInt(150);
             this.revengeCooldown = fleeTime;
@@ -502,7 +508,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
 
     public void travel(Vec3 travelVector) {
         boolean liquid = this.isInLava() || this.isInWater();
-        if (this.isControlledByLocalInstance() && liquid) {
+        if (this.isLocalInstanceAuthoritative() && liquid) {
             this.moveRelative(this.getSpeed(), travelVector);
             this.move(MoverType.SELF, this.getDeltaMovement());
             this.setDeltaMovement(this.getDeltaMovement().scale(isVehicle() ? 0.5D : 0.9D));
@@ -519,7 +525,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         float f1 = (float) Mth.length(this.getX() - this.lastX, 0, this.getZ() - this.lastZ);
         float walkSpeed = 4.0F;
         float f2 = Math.min(f1 * walkSpeed, 1.0F);
-        walkAnimation.update(f2, 0.4F);
+        walkAnimation.update(f2, 0.4F, 1.0F);
     }
 
     public int getMaxHeadXRot() {
@@ -534,9 +540,8 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         return 4;
     }
 
-    @Override
-    public boolean canDrownInFluidType(FluidType type) {
-        return false; // Laviathan can breathe in all fluids (lava creature)
+    public boolean canBreatheUnderwaterAM() {
+        return true;
     }
 
     public boolean isPushedByFluid() {
@@ -569,8 +574,8 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
             }
         }
 
-        if (!this.level().isClientSide) {
-            if (!this.isObsidian() && this.isInWaterOrBubble()) {
+        if (!this.level().isClientSide()) {
+            if (!this.isObsidian() && AMEntityRegistry.isInWaterOrBubble(this)) {
                 if (conversionTime < 300) {
                     conversionTime++;
                 } else {
@@ -604,7 +609,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
             this.setPartPosition(this.seat3, getXForPart(yaw, 35) * 0.95F, 2F, getZForPart(yaw, 35) * 0.95F);
             this.setPartPosition(this.seat4, getXForPart(yaw, -35) * 0.95F, 2F, getZForPart(yaw, -35) * 0.95F);
 
-            if (this.level().isClientSide && this.isChilling()) {
+            if (this.level().isClientSide() && this.isChilling()) {
                 if (!this.isBaby()) {
                     this.level().addParticle(ParticleTypes.SMOKE, this.getX() + getXForPart(yaw, 158) * 1.75F, this.getY(1), this.getZ() + getZForPart(yaw, 158) * 1.75F, 0.0D, this.random.nextDouble() / 5.0D, 0.0D);
                     this.level().addParticle(ParticleTypes.SMOKE, this.getX() + getXForPart(yaw, -166) * 1.48F, this.getY(1), this.getZ() + getZForPart(yaw, -166) * 1.48F, 0.0D, this.random.nextDouble() / 5.0D, 0.0D);
@@ -624,13 +629,13 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
                 this.allParts[l].zOld = avector3d[l].z;
             }
         }
-        if ((this.isInLava() || this.isInWaterOrBubble()) && this.isLandNavigator) {
+        if ((this.isInLava() || AMEntityRegistry.isInWaterOrBubble(this)) && this.isLandNavigator) {
             switchNavigator(false);
         }
-        if (!(this.isInLava() || this.isInWaterOrBubble()) && !this.isLandNavigator) {
+        if (!(this.isInLava() || AMEntityRegistry.isInWaterOrBubble(this)) && !this.isLandNavigator) {
             switchNavigator(true);
         }
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getChillTime() > 0) {
                 this.setChillTime(this.getChillTime() - 1);
             } else if (this.shouldSwim()) {
@@ -648,7 +653,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
                 this.setLastHurtByMob(null);
             }
         }
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             if (this.getControllingPassenger() == null && (this.getChillTime() > 0 || this.hasHeadGear() || dismountCooldown > 0)) {
                 floatLaviathan();
             }
@@ -703,7 +708,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         if (this.hasBodyGear()) {
             List<Entity> list = this.level().getEntities(this, this.getBoundingBox().inflate(0.2F, -0.01F, 0.2F), EntitySelector.pushableBy(this));
             if (!list.isEmpty()) {
-                boolean flag2 = !this.level().isClientSide;
+                boolean flag2 = !this.level().isClientSide();
                 for (int j = 0; j < list.size(); ++j) {
                     Entity entity = list.get(j);
                     if (!entity.hasPassenger(this)) {
@@ -716,7 +721,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
                 }
             }
         }
-        if (this.isVehicle() && !this.level().isClientSide && tickCount % 40 == 0 && this.getPassengers().size() > 3) {
+        if (this.isVehicle() && !this.level().isClientSide() && tickCount % 40 == 0 && this.getPassengers().size() > 3) {
             for (Entity entity : this.getPassengers()) {
                 if (entity instanceof ServerPlayer) {
                     AMAdvancementTriggerRegistry.LAVIATHAN_FOUR_PASSENGERS.get().trigger((ServerPlayer) entity);
@@ -728,8 +733,8 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
     }
 
 
-    public void customServerAiStep() {
-        super.customServerAiStep();
+    protected void customServerAiStep(ServerLevel serverLevel) {
+        super.customServerAiStep(serverLevel);
         breakBlock();
     }
 
@@ -739,7 +744,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
             return;
         }
         boolean flag = false;
-        if (!this.level().isClientSide && this.isVehicle() && this.blockBreakCounter == 0 && net.neoforged.neoforge.event.EventHooks.canEntityGrief(level(), this)) {
+        if (!this.level().isClientSide() && this.isVehicle() && this.blockBreakCounter == 0 && this.level() instanceof ServerLevel griefLevel && net.neoforged.neoforge.event.EventHooks.canEntityGrief(griefLevel, this)) {
             for (int a = (int) Math.round(this.getBoundingBox().minX); a <= (int) Math.round(this.getBoundingBox().maxX); a++) {
                 for (int b = (int) Math.round(this.getBoundingBox().minY) - 1; (b <= (int) Math.round(this.getBoundingBox().maxY) + 1) && (b <= 127); b++) {
                     for (int c = (int) Math.round(this.getBoundingBox().minZ); c <= (int) Math.round(this.getBoundingBox().maxZ); c++) {
@@ -905,7 +910,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
     }
 
     public boolean shouldSwim() {
-        return getMaxFluidHeight() >= 0.1F || this.isInLava() || this.isInWaterOrBubble();
+        return getMaxFluidHeight() >= 0.1F || this.isInLava() || AMEntityRegistry.isInWaterOrBubble(this);
     }
 
     private float getXForPart(float yaw, float degree) {
@@ -982,8 +987,14 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
         return this.allParts;
     }
 
+    @Override
+    public void setId(int id) {
+        super.setId(id);
+        AMEntityHooks.bindPartIds(id, this.allParts);
+    }
+
     public boolean attackEntityPartFrom(EntityLaviathanPart part, DamageSource source, float amount) {
-        return this.hurt(source, amount);
+        return this.hurtOrSimulate(source, amount);
     }
 
     @Override
@@ -1046,7 +1057,7 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverWorld, AgeableMob ageableEntity) {
-        return AMEntityRegistry.LAVIATHAN.get().create(serverWorld);
+        return AMEntityRegistry.LAVIATHAN.get().create(serverWorld, EntitySpawnReason.BREEDING);
     }
 
     static class MoveController extends MoveControl {
@@ -1088,74 +1099,6 @@ public class EntityLaviathan extends Animal implements ISemiAquatic, IHerdPanic 
             } else if (!laviathan.level().getBlockState(this.laviathan.blockPosition().above()).getFluidState().isEmpty() && laviathan.getChillTime() <= 0) {
                 this.laviathan.setDeltaMovement(this.laviathan.getDeltaMovement().add(0.0D, -0.05D, 0.0D));
             }
-        }
-    }
-
-    static class LaviathanBreedGoal extends Goal {
-        protected final EntityLaviathan animal;
-        protected final Class<? extends Animal> partnerClass;
-        protected final Level level;
-        protected EntityLaviathan partner;
-        protected int loveTime;
-        protected final double speedModifier;
-
-        public LaviathanBreedGoal(EntityLaviathan animal, double speed) {
-            this(animal, speed, animal.getClass());
-        }
-
-        public LaviathanBreedGoal(EntityLaviathan animal, double speed, Class<? extends Animal> partnerClass) {
-            this.animal = animal;
-            this.level = animal.level();
-            this.partnerClass = partnerClass;
-            this.speedModifier = speed;
-            this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
-        }
-
-        public boolean canUse() {
-            if (!this.animal.isInLove()) {
-                return false;
-            } else {
-                this.partner = this.getFreePartner();
-                return this.partner != null;
-            }
-        }
-
-        public boolean canContinueToUse() {
-            return this.partner.isAlive() && this.partner.isInLove() && this.loveTime < 60;
-        }
-
-        public void stop() {
-            this.partner = null;
-            this.loveTime = 0;
-        }
-
-        public void tick() {
-            this.animal.getLookControl().setLookAt(this.partner, 10.0F, (float)this.animal.getMaxHeadXRot());
-            this.animal.getNavigation().moveTo(this.partner, this.speedModifier);
-            ++this.loveTime;
-            if (this.loveTime >= 60 && this.animal.distanceToSqr(this.partner) < 20.0D) {
-                this.breed();
-            }
-        }
-
-        @Nullable
-        private EntityLaviathan getFreePartner() {
-            List<EntityLaviathan> list = this.level.getEntitiesOfClass(EntityLaviathan.class, this.animal.getBoundingBox().inflate(20.0D));
-            double d0 = Double.MAX_VALUE;
-            EntityLaviathan animal = null;
-
-            for(EntityLaviathan animal1 : list) {
-                if (this.animal.canMate(animal1) && this.animal.distanceToSqr(animal1) < d0) {
-                    animal = animal1;
-                    d0 = this.animal.distanceToSqr(animal1);
-                }
-            }
-
-            return animal;
-        }
-
-        protected void breed() {
-            this.animal.spawnChildFromBreeding( (ServerLevel)this.level, this.partner);
         }
     }
 }

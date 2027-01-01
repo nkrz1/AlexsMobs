@@ -1,48 +1,62 @@
 package com.github.alexthe666.alexsmobs.client.render.layer;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel;
 import com.github.alexthe666.alexsmobs.client.model.ModelElephant;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
 import com.github.alexthe666.alexsmobs.client.render.RenderElephant;
 import com.github.alexthe666.alexsmobs.entity.EntityElephant;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
 
-public class LayerElephantOverlays extends RenderLayer<EntityElephant, ModelElephant> {
+public class LayerElephantOverlays extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityElephant>> {
 
-    private static final ResourceLocation[] ELEPHANT_DECOR_TEXTURES = new ResourceLocation[]{ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/white.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/orange.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/magenta.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/light_blue.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/yellow.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/lime.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/pink.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/gray.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/light_gray.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/cyan.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/purple.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/blue.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/brown.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/green.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/red.png"), ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/black.png")};
-    private static final ResourceLocation TRADER_TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/elephant/decor/trader.png");
+    private static final Identifier[] ELEPHANT_DECOR_TEXTURES = new Identifier[]{Identifier.parse("alexsmobs:textures/entity/elephant/decor/white.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/orange.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/magenta.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/light_blue.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/yellow.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/lime.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/pink.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/gray.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/light_gray.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/cyan.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/purple.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/blue.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/brown.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/green.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/red.png"), Identifier.parse("alexsmobs:textures/entity/elephant/decor/black.png")};
+    private static final Identifier TRADER_TEXTURE = Identifier.parse("alexsmobs:textures/entity/elephant/decor/trader.png");
 
-    private static final ResourceLocation TEXTURE_CHEST = ResourceLocation.parse("alexsmobs:textures/entity/elephant/elephant_chest.png");
+    private static final Identifier TEXTURE_CHEST = Identifier.parse("alexsmobs:textures/entity/elephant/elephant_chest.png");
     private final ModelElephant model = new ModelElephant(0.5F);
 
     public LayerElephantOverlays(RenderElephant renderElephant) {
         super(renderElephant);
     }
 
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntityElephant elephant, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-        if(elephant.isChested()){
-            VertexConsumer ivertexbuilder = bufferIn.getBuffer(RenderType.entityCutout(TEXTURE_CHEST));
-            this.getParentModel().renderToBuffer(matrixStackIn, ivertexbuilder, packedLightIn, LivingEntityRenderer.getOverlayCoords(elephant, 0.0F), -1);
+    @Override
+    public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+        EntityElephant elephant = AlexsMobsClientKeys.getLiving(state) instanceof EntityElephant e ? e : null;
+        if (elephant == null) {
+            return;
+        }
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = Math.min(1.0F, state.walkAnimationSpeed);
+        float ageInTicks = state.ageInTicks;
+        if (elephant.isChested()) {
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+            this.getParentModel().setupAnim(state);
+            collector.submitCustomGeometry(matrixStackIn, RenderTypes.entityCutout(TEXTURE_CHEST), (pose, consumer) ->
+                    this.getParentModel().renderCitadelToBuffer(pose, consumer, packedLightIn, overlay, -1));
         }
         DyeColor lvt_11_1_ = elephant.getColor();
-        if(lvt_11_1_ != null || elephant.isTrader()) {
-            ResourceLocation lvt_12_3_;
+        if (lvt_11_1_ != null || elephant.isTrader()) {
+            Identifier lvt_12_3_;
             if (!elephant.isTrader()) {
                 lvt_12_3_ = ELEPHANT_DECOR_TEXTURES[lvt_11_1_.getId()];
-            }else{
+            } else {
                 lvt_12_3_ = TRADER_TEXTURE;
             }
 
-            ((ModelElephant) this.getParentModel()).copyPropertiesTo(this.model);
+            ((ModelElephant) this.getParentModel().citadel()).copyPropertiesTo(this.model);
             this.model.setupAnim(elephant, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-            VertexConsumer lvt_13_1_ = bufferIn.getBuffer(RenderType.entityCutoutNoCull(lvt_12_3_));
-            this.model.renderToBuffer(matrixStackIn, lvt_13_1_, packedLightIn, OverlayTexture.NO_OVERLAY, -1);
+            collector.submitCustomGeometry(matrixStackIn, RenderTypes.entityCutout(lvt_12_3_), (pose, consumer) ->
+                    AlexAdvancedEntityModel.withCitadelSubmitPose(pose, new PoseStack(), scratch ->
+                            this.model.renderToBuffer(scratch, consumer, packedLightIn, OverlayTexture.NO_OVERLAY, -1)));
         }
     }
 }

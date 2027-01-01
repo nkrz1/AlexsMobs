@@ -1,93 +1,168 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel;
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel.CitadelLivingRenderState;
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel;
 import com.github.alexthe666.alexsmobs.client.model.ModelSunbird;
 import com.github.alexthe666.alexsmobs.entity.EntitySunbird;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix3f;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.Pose;
 import org.joml.Matrix4f;
 
-public class RenderSunbird extends MobRenderer<EntitySunbird, ModelSunbird> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/sunbird.png");
-    private static final ResourceLocation TEXTURE_GLOW = ResourceLocation
-            .parse("alexsmobs:textures/entity/sunbird_glow.png");
+public class RenderSunbird extends MobRenderer<EntitySunbird, CitadelLivingRenderState, AlexAdvancedEntityModel.CitadelEntityModelBridge<EntitySunbird, ModelSunbird>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/sunbird.png");
+    private static final Identifier TEXTURE_GLOW = Identifier.parse("alexsmobs:textures/entity/sunbird_glow.png");
+
+    private final ModelSunbird sunbirdModel;
 
     public RenderSunbird(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelSunbird(), 0.5F);
-        this.addLayer(new LayerScorch(this));
-    }
-
-    private static void vertex(VertexConsumer p_114090_, Matrix4f p_114091_, Matrix3f p_114092_, int p_114093_,
-            float p_114094_, float p_114095_, int p_114096_, int p_114097_) {
-        org.joml.Vector3f normal = new org.joml.Vector3f(0.0F, 1.0F, 0.0F);
-        normal.mul(p_114092_);
-        org.joml.Vector4f pos = new org.joml.Vector4f(p_114094_, p_114095_, 0.0F, 1.0F);
-        pos.mul(p_114091_);
-        p_114090_.addVertex(pos.x, pos.y, pos.z).setColor(255, 255, 255, 100)
-                .setUv((float) p_114096_, (float) p_114097_).setOverlay(OverlayTexture.NO_OVERLAY).setLight(p_114093_)
-                .setNormal(normal.x, normal.y, normal.z);
+        super(renderManagerIn, new AlexAdvancedEntityModel.CitadelEntityModelBridge<>(new ModelSunbird()), 0.5F);
+        this.sunbirdModel = this.model.delegate();
+        this.addLayer(new LayerScorch(this.sunbirdModel));
     }
 
     @Override
-    public void render(EntitySunbird entity, float yaw, float partialTicks, PoseStack poseStack,
-            MultiBufferSource buffer, int light) {
-        super.render(entity, yaw, partialTicks, poseStack, buffer, light);
-        final float ageInTicks = entity.tickCount + partialTicks;
-        final float scale = (12.0F + (float) Math.sin(ageInTicks * 0.3F)) * entity.getScorchProgress(partialTicks);
-        if (scale > 0.0F) {
-            poseStack.pushPose();
-            poseStack.translate(0, entity.getBbHeight() * 0.5F, 0);
-            poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
-            poseStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.ZP.rotationDegrees(ageInTicks * 8F));
-            poseStack.translate(-scale * 0.5F, -scale * 0.5F, 0);
-            PoseStack.Pose posestack$pose = poseStack.last();
-            Matrix4f matrix4f = posestack$pose.pose();
-            Matrix3f matrix3f = posestack$pose.normal();
-            VertexConsumer vertexconsumer = buffer.getBuffer(AMRenderTypes.getSunbirdShine());
-            vertex(vertexconsumer, matrix4f, matrix3f, light, 0.0F, 0, 0, 1);
-            vertex(vertexconsumer, matrix4f, matrix3f, light, scale, 0, 1, 1);
-            vertex(vertexconsumer, matrix4f, matrix3f, light, scale, scale, 1, 0);
-            vertex(vertexconsumer, matrix4f, matrix3f, light, 0.0F, scale, 0, 0);
-            poseStack.popPose();
-            poseStack.popPose();
-        }
+    public CitadelLivingRenderState createRenderState() {
+        return new CitadelLivingRenderState();
     }
 
-    protected void scale(EntitySunbird entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public void extractRenderState(EntitySunbird entity, CitadelLivingRenderState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.citadelEntity = entity;
     }
 
-    protected int getBlockLightLevel(EntitySunbird entityIn, BlockPos partialTicks) {
+    private static void vertex(VertexConsumer consumer, Matrix4f pose, int packedLight, float x, float y, int u, int v) {
+        consumer.addVertex(pose, x, y, 0.0F)
+            .setColor((int) (255 * 255), (int) (255 * 255), (int) (255 * 255), (int) (100 * 255))
+            .setUv((float) u, (float) v)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setUv2(packedLight & 0xFFFF, packedLight >> 16)
+            .setNormal(0.0F, 1.0F, 0.0F);
+    }
+
+    @Override
+    protected void scale(CitadelLivingRenderState state, PoseStack matrixStackIn) {
+    }
+
+    @Override
+    protected int getBlockLightLevel(EntitySunbird entityIn, BlockPos pos) {
         return 15;
     }
 
-    public ResourceLocation getTextureLocation(EntitySunbird entity) {
+    @Override
+    public Identifier getTextureLocation(CitadelLivingRenderState state) {
         return TEXTURE;
     }
 
-    static class LayerScorch extends RenderLayer<EntitySunbird, ModelSunbird> {
+    @Override
+    public void submit(CitadelLivingRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState cameraState) {
+        poseStack.pushPose();
+        if (state.hasPose(Pose.SLEEPING) && state.bedOrientation != null) {
+            float f = state.eyeHeight - 0.1F;
+            net.minecraft.core.Direction direction = state.bedOrientation;
+            poseStack.translate(-direction.getStepX() * f, 0.0F, -direction.getStepZ() * f);
+        }
+        float scaleFactor = state.scale;
+        poseStack.scale(scaleFactor, scaleFactor, scaleFactor);
+        this.setupRotations(state, poseStack, state.bodyRot, scaleFactor);
+        poseStack.scale(-1.0F, -1.0F, 1.0F);
+        this.scale(state, poseStack);
+        poseStack.translate(0.0F, -1.501F, 0.0F);
+        boolean bodyVisible = this.isBodyVisible(state);
+        boolean translucentLayer = !bodyVisible && !state.isInvisibleToPlayer;
+        RenderType renderType = this.getRenderType(state, bodyVisible, translucentLayer, state.appearsGlowing());
+        if (renderType != null) {
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, this.getWhiteOverlayProgress(state));
+            int tint = translucentLayer ? 654311423 : -1;
+            tint = ARGB.multiply(tint, this.getModelTint(state));
+            this.model.setupAnim(state);
+            int finalTint = tint;
+            int finalOverlay = overlay;
+            PoseStack citadelPoseStack = new PoseStack();
+            collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) ->
+                AlexAdvancedEntityModel.withCitadelSubmitPose(pose, citadelPoseStack, scratch -> this.sunbirdModel.renderToBuffer(scratch, consumer, state.lightCoords, finalOverlay, finalTint))
+            );
+        }
+        EntitySunbird entity = state.citadelEntity instanceof EntitySunbird e ? e : null;
+        if (entity != null) {
+            float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+            float ageInTicks = entity.tickCount + partialTicks;
+            float scorchScale = (12.0F + (float) Math.sin(ageInTicks * 0.3F)) * entity.getScorchProgress(partialTicks);
+            if (scorchScale > 0.0F) {
+                poseStack.pushPose();
+                poseStack.translate(0.0F, entity.getBbHeight() * 0.5F, 0.0F);
+                poseStack.rotate(cameraState.orientation);
+                poseStack.rotate(Axis.YP.rotationDegrees(180.0F));
+                poseStack.pushPose();
+                poseStack.rotate(Axis.ZP.rotationDegrees(ageInTicks * 8.0F));
+                poseStack.translate(-scorchScale * 0.5F, -scorchScale * 0.5F, 0.0F);
+                Matrix4f mat = poseStack.last().pose();
+                int light = state.lightCoords;
+                RenderType shineType = AMRenderTypes.getSunbirdShine();
+                collector.submitCustomGeometry(poseStack, shineType, (pose, consumer) -> {
+                    vertex(consumer, mat, light, 0.0F, 0.0F, 0, 1);
+                    vertex(consumer, mat, light, scorchScale, 0.0F, 1, 1);
+                    vertex(consumer, mat, light, scorchScale, scorchScale, 1, 0);
+                    vertex(consumer, mat, light, 0.0F, scorchScale, 0, 0);
+                });
+                poseStack.popPose();
+                poseStack.popPose();
+            }
+        }
+        if (this.shouldRenderLayers(state) && !this.layers.isEmpty()) {
+            this.model.setupAnim(state);
+            for (RenderLayer<CitadelLivingRenderState, AlexAdvancedEntityModel.CitadelEntityModelBridge<EntitySunbird, ModelSunbird>> layer : this.layers) {
+                layer.submit(poseStack, collector, state.lightCoords, state, state.yRot, state.xRot);
+            }
+        }
+        poseStack.popPose();
+        if (state.leashStates != null) {
+            for (EntityRenderState.LeashState leashState : state.leashStates) {
+                collector.submitLeash(poseStack, leashState);
+            }
+        }
+        this.submitNameDisplay(state, poseStack, collector, cameraState);
+    }
 
-        public LayerScorch(RenderSunbird p_i50928_1_) {
-            super(p_i50928_1_);
+    private final class LayerScorch extends RenderLayer<CitadelLivingRenderState, AlexAdvancedEntityModel.CitadelEntityModelBridge<EntitySunbird, ModelSunbird>> {
+        private final ModelSunbird glowModel;
+
+        LayerScorch(ModelSunbird glowModel) {
+            super(RenderSunbird.this);
+            this.glowModel = glowModel;
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn,
-                EntitySunbird entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks,
-                float ageInTicks, float netHeadYaw, float headPitch) {
-            VertexConsumer scorch = bufferIn.getBuffer(AMRenderTypes.getEyesAlphaEnabled(TEXTURE_GLOW));
+        @Override
+        public void submit(PoseStack poseStack, SubmitNodeCollector collector, int packedLight, CitadelLivingRenderState state, float netHeadYaw, float headPitch) {
+            if (!(state.citadelEntity instanceof EntitySunbird entitylivingbaseIn)) {
+                return;
+            }
+            float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
             float alpha = entitylivingbaseIn.getScorchProgress(partialTicks);
-            this.getParentModel().renderToBuffer(matrixStackIn, scorch, 240,
-                    LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0), AMColorUtil.packColor(1.0F, 1.0F, 1.0F, alpha));
+            if (alpha <= 0.0F) {
+                return;
+            }
+            this.getParentModel().setupAnim(state);
+            PoseStack citadelPoseStack = new PoseStack();
+            collector.submitCustomGeometry(poseStack, AMRenderTypes.getEyesAlphaEnabled(TEXTURE_GLOW), (pose, consumer) ->
+                AlexAdvancedEntityModel.withCitadelSubmitPose(pose, citadelPoseStack, scratch -> this.glowModel.renderToBuffer(scratch, consumer, 240, LivingEntityRenderer.getOverlayCoords(state, 0.0F), -1))
+            );
         }
     }
 }

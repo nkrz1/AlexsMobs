@@ -10,14 +10,13 @@ public class EffectTigersBlessing extends MobEffect {
         super(MobEffectCategory.BENEFICIAL, 0XFFD75E);
     }
 
-    @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-        return true;
+            return true;
     }
 
     @Override
     public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
-        return duration > 0;
+        return true;
     }
 
     public String getDescriptionId() {

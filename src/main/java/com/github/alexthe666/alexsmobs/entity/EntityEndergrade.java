@@ -1,5 +1,8 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.effect.AMEffectRegistry;
 import com.github.alexthe666.alexsmobs.entity.ai.DirectPathNavigator;
@@ -10,6 +13,7 @@ import com.github.alexthe666.alexsmobs.misc.AMBlockPos;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -30,7 +34,6 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -50,18 +53,16 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 
-public class EntityEndergrade extends Animal implements FlyingAnimal {
+public class EntityEndergrade extends Animal {
 
     private static final EntityDataAccessor<Integer> BITE_TICK = SynchedEntityData.defineId(EntityEndergrade.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> SADDLED = SynchedEntityData.defineId(EntityEndergrade.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Integer> BOOST_TIME = SynchedEntityData.defineId(EntityEndergrade.class, EntityDataSerializers.INT);
     public float tartigradePitch = 0;
     public float prevTartigradePitch = 0;
     public float biteProgress = 0;
     public float prevBiteProgress = 0;
     public boolean stopWandering = false;
     public boolean hasItemTarget = false;
-    private int boostTimeTotal = 0;
 
     protected EntityEndergrade(EntityType type, Level worldIn) {
         super(type, worldIn);
@@ -69,10 +70,10 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
     }
 
     public static AttributeSupplier.Builder bakeAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 20D).add(Attributes.ARMOR, 0.0D).add(Attributes.ATTACK_DAMAGE, 2.0D).add(Attributes.MOVEMENT_SPEED, 0.15F).add(Attributes.STEP_HEIGHT, 1.0D);
+        return Monster.createMonsterAttributes().add(Attributes.TEMPT_RANGE, 10.0D).add(Attributes.MAX_HEALTH, 20D).add(Attributes.ARMOR, 0.0D).add(Attributes.ATTACK_DAMAGE, 2.0D).add(Attributes.MOVEMENT_SPEED, 0.15F);
     }
 
-    public static boolean canEndergradeSpawn(EntityType<? extends Animal> animal, LevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource random) {
+    public static boolean canEndergradeSpawn(EntityType<? extends Animal> animal, LevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
         return !worldIn.getBlockState(pos.below()).isAir();
     }
 
@@ -80,16 +81,14 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
         return new DirectPathNavigator(this, worldIn);
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         compound.putBoolean("Saddled", this.isSaddled());
-        compound.putInt("BoostTime", this.entityData.get(BOOST_TIME));
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        this.setSaddled(compound.getBoolean("Saddled"));
-        this.entityData.set(BOOST_TIME, compound.getInt("BoostTime"));
+        this.setSaddled(compound.getBooleanOr("Saddled", false));
     }
 
     @Override
@@ -97,7 +96,6 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
         super.defineSynchedData(builder);
         builder.define(BITE_TICK, 0);
         builder.define(SADDLED, false);
-        builder.define(BOOST_TIME, 0);
     }
 
     protected void registerGoals() {
@@ -113,18 +111,7 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
                 EntityEndergrade.this.stopWandering = false;
             }
         });
-        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, Ingredient.of(AMTagRegistry.ENDERGRADE_BREEDABLES), false) {
-            public void start() {
-                super.start();
-                EntityEndergrade.this.stopWandering = true;
-            }
-
-            public void stop() {
-                super.stop();
-                EntityEndergrade.this.stopWandering = false;
-            }
-        });
-        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, Ingredient.of(AMTagRegistry.ENDERGRADE_FOLLOWS), false) {
+        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, Ingredient.of(this.registryAccess().lookupOrThrow(Registries.ITEM).getOrThrow(AMTagRegistry.ENDERGRADE_BREEDABLES)), false) {
             public void start() {
                 super.start();
                 EntityEndergrade.this.stopWandering = true;
@@ -199,8 +186,7 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
             float angle = (Maths.STARTING_ANGLE * this.yBodyRot);
             double extraX = radius * Mth.sin(Mth.PI + angle);
             double extraZ = radius * Mth.cos(angle);
-            double passengerYOffset = passenger instanceof Player ? -0.35D : 0.0D;
-            passenger.setPos(this.getX() + extraX, this.getY() + this.getPassengersRidingOffset() + passengerYOffset, this.getZ() + extraZ);
+            passenger.setPos(this.getX() + extraX, this.getY() + this.getBbHeight() * 0.75 + 0, this.getZ() + extraZ);
         }
     }
 
@@ -222,17 +208,6 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
         this.entityData.set(SADDLED, Boolean.valueOf(saddled));
     }
 
-    public boolean boost() {
-        if (this.entityData.get(BOOST_TIME) <= 0) {
-            int boostDuration = 100 + this.random.nextInt(40); // 5-7 seconds of boost
-            this.boostTimeTotal = boostDuration;
-            this.entityData.set(BOOST_TIME, boostDuration);
-            this.playSound(net.minecraft.sounds.SoundEvents.CHORUS_FRUIT_TELEPORT, 1.0F, 1.0F);
-            return true;
-        }
-        return false;
-    }
-
     public void tick() {
         super.tick();
         prevTartigradePitch = this.tartigradePitch;
@@ -252,11 +227,6 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
         } else if (biteProgress > 0) {
             biteProgress--;
         }
-        // Handle boost time countdown
-        int currentBoostTime = this.entityData.get(BOOST_TIME);
-        if (currentBoostTime > 0) {
-            this.entityData.set(BOOST_TIME, currentBoostTime - 1);
-        }
     }
 
     public boolean causeFallDamage(float distance, float damageMultiplier) {
@@ -267,7 +237,7 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
     }
 
     private BlockPos getGroundPosition(BlockPos radialPos) {
-        while (radialPos.getY() > 1 && level().isEmptyBlock(radialPos)) {
+        while (radialPos.getY() > 1 && this.level().getBlockState(radialPos).isAir()) {
             radialPos = radialPos.below();
         }
         if (radialPos.getY() <= 1) {
@@ -287,7 +257,7 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
 
     public void onGetItem(ItemEntity targetEntity) {
         this.gameEvent(GameEvent.EAT);
-        this.playSound(SoundEvents.CAT_EAT, this.getSoundVolume(), this.getVoicePitch());
+        this.playSound(SoundEvents.GENERIC_EAT.value(), this.getSoundVolume(), this.getVoicePitch());
         this.heal(5);
     }
 
@@ -295,22 +265,21 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
         this.entityData.set(BITE_TICK, 5);
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.endergradeSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel p_241840_1_, AgeableMob p_241840_2_) {
-        return AMEntityRegistry.ENDERGRADE.get().create(p_241840_1_);
+        return AMEntityRegistry.ENDERGRADE.get().create(p_241840_1_, EntitySpawnReason.BREEDING);
     }
 
-    protected void dropEquipment() {
-        super.dropEquipment();
+    @Override
+    protected void dropEquipment(ServerLevel serverLevel) {
+        super.dropEquipment(serverLevel);
         if (this.isSaddled()) {
-            if (!this.level().isClientSide) {
-                this.spawnAtLocation(Items.SADDLE);
-            }
+            this.spawnAtLocation(serverLevel, Items.SADDLE);
         }
     }
 
@@ -333,6 +302,7 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
         if(player.zza != 0 || player.xxa != 0){
             this.setRot(player.getYRot(), player.getXRot() * 0.25F);
             this.yRotO = this.yBodyRot = this.yHeadRot = this.getYRot();
+            // setMaxUpStep removed in 1.21
             this.getNavigation().stop();
             this.setTarget(null);
             this.setSprinting(true);
@@ -340,17 +310,9 @@ public class EntityEndergrade extends Animal implements FlyingAnimal {
     }
 
     protected float getRiddenSpeed(Player rider) {
-        float baseSpeed = (float)(this.getAttributeValue(Attributes.MOVEMENT_SPEED) * (this.onGround() ? 0.2F : 0.8F));
-        int boostTime = this.entityData.get(BOOST_TIME);
-        if (boostTime > 0) {
-            // 使用固定的加速倍数，不依赖boostTimeTotal
-            float boostMultiplier = 2.0F;
-            return baseSpeed * boostMultiplier;
-        }
-        return baseSpeed;
+        return (float)(this.getAttributeValue(Attributes.MOVEMENT_SPEED) * (this.onGround() ? 0.2F : 0.8F));
     }
 
-    @Override
     public boolean isFlying() {
         return true;
     }

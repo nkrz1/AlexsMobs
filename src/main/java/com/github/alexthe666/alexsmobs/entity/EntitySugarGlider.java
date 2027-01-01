@@ -7,19 +7,17 @@ import com.github.alexthe666.alexsmobs.item.AMItemRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import com.google.common.collect.Maps;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -46,8 +44,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.neoforged.neoforge.common.crafting.CompoundIngredient;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
@@ -71,7 +72,7 @@ import java.util.stream.Stream;
 
 public class EntitySugarGlider extends TamableAnimal implements IFollower {
 
-    public static final ResourceKey<LootTable> SUGAR_GLIDER_REWARD = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath("alexsmobs", "gameplay/sugar_glider_reward"));
+    public static final Identifier SUGAR_GLIDER_REWARD = Identifier.fromNamespaceAndPath("alexsmobs", "gameplay/sugar_glider_reward");
     public static final Map<Block, Item> LEAF_TO_SAPLING = Util.make(Maps.newHashMap(), (map) -> {
         map.put(Blocks.OAK_LEAVES, Items.OAK_SAPLING);
         map.put(Blocks.BIRCH_LEAVES, Items.BIRCH_SAPLING);
@@ -117,14 +118,16 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
     }
 
     public static AttributeSupplier.Builder bakeAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 8.0D).add(Attributes.ATTACK_DAMAGE, 2.0D).add(Attributes.MOVEMENT_SPEED, 0.25F).add(Attributes.STEP_HEIGHT, 1.0D);
+        return Monster.createMonsterAttributes().add(Attributes.TEMPT_RANGE, 10.0D).add(Attributes.MAX_HEALTH, 8.0D).add(Attributes.ATTACK_DAMAGE, 2.0D).add(Attributes.MOVEMENT_SPEED, 0.25F);
     }
 
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new SitWhenOrderedToGoal(this));
         this.goalSelector.addGoal(2, new FlyingAIFollowOwner(this, 1.0D, 5.0F, 2.0F, true));
-        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, Ingredient.fromValues(Stream.of(new Ingredient.TagValue(AMTagRegistry.SUGAR_GLIDER_BREEDABLES), new Ingredient.TagValue(AMTagRegistry.SUGAR_GLIDER_TAMEABLES))), false){
+        this.goalSelector.addGoal(3, new TemptGoal(this, 1.1D, CompoundIngredient.of(
+                Ingredient.of(this.registryAccess().lookupOrThrow(Registries.ITEM).getOrThrow(AMTagRegistry.SUGAR_GLIDER_BREEDABLES)),
+                Ingredient.of(this.registryAccess().lookupOrThrow(Registries.ITEM).getOrThrow(AMTagRegistry.SUGAR_GLIDER_TAMEABLES))), false){
             public void start(){
                 super.start();
                 EntitySugarGlider.this.entityData.set(ATTACHED_FACE, Direction.DOWN);
@@ -182,7 +185,7 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
         return AMSoundRegistry.SUGAR_GLIDER_HURT.get();
     }
 
-    public static boolean canSugarGliderSpawn(EntityType type, LevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource randomIn) {
+    public static boolean canSugarGliderSpawn(EntityType type, LevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource randomIn) {
         return isBrightEnoughToSpawn(worldIn, pos);
     }
 
@@ -195,12 +198,13 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
         return false;
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.sugarGliderSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
     public void tick() {
         super.tick();
+        // setMaxUpStep removed in 1.21
         prevGlideProgress = glideProgress;
         prevAttachChangeProgress = attachChangeProgress;
         prevForageProgress = forageProgress;
@@ -236,9 +240,9 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
             }
         }
         Vec3 vector3d = this.getDeltaMovement();
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setBesideClimbableBlock(this.horizontalCollision);
-            if (this.onGround() || this.isOrderedToSit() || this.isInWaterOrBubble() || this.isInLava() || this.isGliding() || this.isPassenger()) {
+            if (this.onGround() || this.isOrderedToSit() || this.isInWater() || this.isInLava() || this.isGliding() || this.isPassenger()) {
                 this.entityData.set(ATTACHED_FACE, Direction.DOWN);
             } else {
                 Direction closestDirection = Direction.DOWN;
@@ -258,7 +262,7 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
         boolean flag = false;
         if (this.getAttachmentFacing() != Direction.DOWN) {
             if (!this.horizontalCollision && this.getAttachmentFacing() != Direction.UP) {
-                Vec3 vec = Vec3.atLowerCornerOf(this.getAttachmentFacing().getNormal());
+                Vec3 vec = Vec3.atLowerCornerOf(this.getAttachmentFacing().getUnitVec3i());
                 this.setDeltaMovement(vector3d.add(vec.normalize().multiply(0.1F, 0.1F, 0.1F)));
             }
             if (!this.onGround() && vector3d.y < 0.0D) {
@@ -276,7 +280,7 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
             attachChangeProgress = 1F;
         }
         this.prevAttachDir = this.getAttachmentFacing();
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             if ((this.getAttachmentFacing() == Direction.UP || this.isGliding()) && !this.isGlidingNavigator) {
                 switchNavigator(false);
             }
@@ -298,13 +302,13 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
                 }
                 this.setForagingTime(this.getForagingTime() + 1);
             } else {
-                if (!this.level().isClientSide) {
+                if (!this.level().isClientSide()) {
                     List<ItemStack> lootList = getForageLoot(state);
                     if (lootList.size() > 0) {
                         for (ItemStack stack : lootList) {
-                            ItemEntity e = this.spawnAtLocation(stack.copy());
+                            ItemEntity e = this.spawnAtLocation((ServerLevel) this.level(), stack.copy());
                             if(e != null){
-                                e.hasImpulse = true;
+                                e.needsSync = true;
                                 e.setDeltaMovement(e.getDeltaMovement().multiply(0.2, 0.2, 0.2));
                             }
                         }
@@ -367,7 +371,7 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
         if (rng < 0.25F && sapling != null) {
             return List.of(new ItemStack(sapling));
         }
-        LootTable loottable = this.level().getServer().reloadableRegistries().getLootTable(SUGAR_GLIDER_REWARD);
+        LootTable loottable = this.level().getServer().reloadableRegistries().getLootTable(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, SUGAR_GLIDER_REWARD));
         return loottable.getRandomItems((new LootParams.Builder((ServerLevel) this.level())).withParameter(LootContextParams.THIS_ENTITY, this).withParameter(LootContextParams.BLOCK_STATE, leafState).create(LootContextParamSets.PIGLIN_BARTER));
 
     }
@@ -385,18 +389,20 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
         super.travel(travelVector);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        this.entityData.set(ATTACHED_FACE, Direction.from3DDataValue(compound.getByte("AttachFace")));
-        this.setCommand(compound.getInt("SugarGliderCommand"));
-        this.setOrderedToSit(compound.getBoolean("SugarGliderSitting"));
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.entityData.set(ATTACHED_FACE, Direction.from3DDataValue(input.getByteOr("AttachFace", (byte) 0)));
+        this.setCommand(input.getIntOr("SugarGliderCommand", 0));
+        this.setOrderedToSit(input.getBooleanOr("SugarGliderSitting", false));
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
-        compound.putByte("AttachFace", (byte) this.entityData.get(ATTACHED_FACE).get3DDataValue());
-        compound.putInt("SugarGliderCommand", this.getCommand());
-        compound.putBoolean("SugarGliderSitting", this.isOrderedToSit());
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putByte("AttachFace", (byte) this.entityData.get(ATTACHED_FACE).get3DDataValue());
+        output.putInt("SugarGliderCommand", this.getCommand());
+        output.putBoolean("SugarGliderSitting", this.isOrderedToSit());
     }
 
     public boolean canTrample(BlockState state, BlockPos pos, float fallDistance) {
@@ -415,8 +421,8 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return source.is(DamageTypes.IN_WALL) || super.isInvulnerableTo(source);
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        return source.is(DamageTypes.IN_WALL) || super.isInvulnerableTo(level, source);
     }
 
     @Override
@@ -479,26 +485,31 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
         Item item = itemstack.getItem();
-        InteractionResult type = super.mobInteract(player, hand);
+        // Check taming BEFORE calling super to prevent player from eating the item
         if (!isTame() && itemstack.is(AMTagRegistry.SUGAR_GLIDER_TAMEABLES)) {
-            this.usePlayerItem(player, hand, itemstack);
-            this.gameEvent(GameEvent.EAT);
-            this.playSound(SoundEvents.FOX_EAT, this.getSoundVolume(), this.getVoicePitch());
-            if (getRandom().nextInt(2) == 0) {
-                this.tame(player);
-                this.level().broadcastEntityEvent(this, (byte) 7);
-            } else {
-                this.level().broadcastEntityEvent(this, (byte) 6);
-            }
-            return InteractionResult.SUCCESS;
-        }
-        if (isTame() && itemstack.is(AMTagRegistry.INSECT_ITEMS)) {
-            if (this.getHealth() < this.getMaxHealth()) {
+            if (!this.level().isClientSide()) {
                 this.usePlayerItem(player, hand, itemstack);
                 this.gameEvent(GameEvent.EAT);
                 this.playSound(SoundEvents.FOX_EAT, this.getSoundVolume(), this.getVoicePitch());
-                this.heal(5);
-                return InteractionResult.SUCCESS;
+                if (getRandom().nextInt(2) == 0) {
+                    this.tame(player);
+                    this.level().broadcastEntityEvent(this, (byte) 7);
+                } else {
+                    this.level().broadcastEntityEvent(this, (byte) 6);
+                }
+            }
+            return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+        }
+        InteractionResult type = super.mobInteract(player, hand);
+        if (isTame() && itemstack.is(AMTagRegistry.INSECT_ITEMS)) {
+            if (this.getHealth() < this.getMaxHealth()) {
+                if (!this.level().isClientSide()) {
+                    this.usePlayerItem(player, hand, itemstack);
+                    this.gameEvent(GameEvent.EAT);
+                    this.playSound(SoundEvents.FOX_EAT, this.getSoundVolume(), this.getVoicePitch());
+                    this.heal(5);
+                }
+                return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
             }
             return InteractionResult.PASS;
 
@@ -514,7 +525,7 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
                 if (this.getCommand() == 3) {
                     this.setCommand(0);
                 }
-                player.displayClientMessage(Component.translatable("entity.alexsmobs.all.command_" + this.getCommand(), this.getName()), true);
+                player.sendOverlayMessage(Component.translatable("entity.alexsmobs.all.command_" + this.getCommand(), this.getName()));
                 boolean sit = this.getCommand() == 2;
                 if (sit) {
                     this.setOrderedToSit(true);
@@ -533,14 +544,13 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
     public void calculateEntityAnimation(boolean b) {
         float f1 = (float) Mth.length(this.getX() - this.xo, (this.getY() - this.yo) * 2, this.getZ() - this.zo);
         float f2 = Math.min(f1 * 6.0F, 1.0F);
-        this.walkAnimation.update(f2, 0.4F);
+        this.walkAnimation.update(f2, 0.4F, this.isBaby() ? 3.0F : 1.0F);
     }
 
     protected PathNavigation createNavigation(Level worldIn) {
         return new WallClimberNavigation(this, worldIn) {
             protected boolean canUpdatePath() {
-                // mob.jumping is protected in 1.21, check vertical velocity instead
-                return super.canUpdatePath() || ((EntitySugarGlider) mob).isBesideClimbableBlock() || mob.getDeltaMovement().y > 0;
+                return super.canUpdatePath() || ((EntitySugarGlider) mob).isBesideClimbableBlock() || false /* TODO 1.21: jumping is protected */;
             }
         };
     }
@@ -548,7 +558,7 @@ public class EntitySugarGlider extends TamableAnimal implements IFollower {
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        return AMEntityRegistry.SUGAR_GLIDER.get().create(serverLevel);
+        return (AgeableMob) AMEntityRegistry.SUGAR_GLIDER.get().create(serverLevel, EntitySpawnReason.BREEDING);
     }
 
     private boolean shouldStopGliding() {

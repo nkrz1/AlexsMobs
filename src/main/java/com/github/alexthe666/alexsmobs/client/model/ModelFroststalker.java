@@ -11,7 +11,7 @@ import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-public class ModelFroststalker extends AdvancedEntityModel<EntityFroststalker> {
+public class ModelFroststalker extends AlexAdvancedEntityModel<EntityFroststalker> {
 
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
@@ -115,6 +115,7 @@ public class ModelFroststalker extends AdvancedEntityModel<EntityFroststalker> {
         animator = ModelAnimator.create();
     }
 
+    @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
         if (this.young) {
             float f = 1.5F;
@@ -125,7 +126,7 @@ public class ModelFroststalker extends AdvancedEntityModel<EntityFroststalker> {
             matrixStackIn.scale(0.5F, 0.5F, 0.5F);
             matrixStackIn.translate(0.0D, 1.5D, 0D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
             head.setScale(1, 1, 1);
@@ -133,7 +134,7 @@ public class ModelFroststalker extends AdvancedEntityModel<EntityFroststalker> {
             horn.showModel = true;
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
         }
@@ -243,10 +244,10 @@ public class ModelFroststalker extends AdvancedEntityModel<EntityFroststalker> {
         float spikeProgress = entityIn.prevSpikeShakeProgress + (entityIn.spikeShakeProgress - entityIn.prevSpikeShakeProgress) * partialTick;
         AdvancedModelBox[] tailBoxes = new AdvancedModelBox[]{tail1, tail2};
         this.chainSwing(tailBoxes, idleSpeed, idleDegree * 0.3F, -2F, ageInTicks, 1.0F);
-        this.walk(neck, idleSpeed * 0.4F, idleDegree * 0.2F, false, 1F, -0.01F, ageInTicks, 1);
+        // TODO 1.21: Citadel API changed - this.walk(neck);
         this.walk(head, idleSpeed * 0.4F, idleDegree * 0.2F, true, 1F, -0.01F, ageInTicks, 1);
         this.chainSwing(tailBoxes, walkSpeed, walkDegree, -3, limbSwing, limbSwingAmount);
-        this.walk(body, walkSpeed, walkDegree * 0.1F, false, -1F, 0F, limbSwing, limbSwingAmount * bipedProgress * 0.2F);
+        // TODO 1.21: Citadel API changed - this.walk(body);
         this.walk(legleft, walkSpeed, walkDegree * 1.85F, false, 3F, 0F, limbSwing, limbSwingAmount);
         this.walk(legright, walkSpeed, walkDegree * 1.85F, true, 3F, 0F, limbSwing, limbSwingAmount);
         this.walk(armleft, walkSpeed, walkDegree * 1.85F, true, 2F, 0F, limbSwing, limbSwingAmount * quadProgress * 0.2F);
@@ -287,7 +288,7 @@ public class ModelFroststalker extends AdvancedEntityModel<EntityFroststalker> {
         progressRotationPrev(tail1, tackleProgress, Maths.rad(30), 0, 0, 5F);
         progressRotationPrev(jaw, tackleProgress, Maths.rad(20), 0, 0, 5F);
         this.chainSwing(tailBoxes, spikeSpeed, spikeDegree, 0, ageInTicks, spikeProgress * 0.2F);
-        this.flap(body, spikeSpeed, spikeDegree, false, 0F, 0F, ageInTicks, spikeProgress * 0.2F);
+        // TODO 1.21: Citadel API changed - this.flap(body);
         this.flap(neck, spikeSpeed, spikeDegree, false, 1F, 0F, ageInTicks, spikeProgress * 0.2F);
         this.flap(head, spikeSpeed, spikeDegree, true, 2F, 0F, ageInTicks, spikeProgress * 0.2F);
         this.swing(body, spikeSpeed, spikeDegree * 0.5F, false, 1F, 0F, ageInTicks, spikeProgress * 0.2F);

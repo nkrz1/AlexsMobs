@@ -1,25 +1,34 @@
 package com.github.alexthe666.alexsmobs.client.render.layer;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelKangaroo;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
 import com.github.alexthe666.alexsmobs.client.render.RenderKangaroo;
 import com.github.alexthe666.alexsmobs.entity.EntityKangaroo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
-public class LayerKangarooItem extends RenderLayer<EntityKangaroo, ModelKangaroo> {
+public class LayerKangarooItem extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityKangaroo>> {
 
     public LayerKangarooItem(RenderKangaroo render) {
         super(render);
     }
 
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntityKangaroo entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+    @Override
+    public void submit(PoseStack matrixStackIn, SubmitNodeCollector bufferIn, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+        EntityKangaroo entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntityKangaroo k ? k : null;
+        if (entitylivingbaseIn == null) {
+            return;
+        }
         ItemStack itemstack = entitylivingbaseIn.getItemBySlot(EquipmentSlot.MAINHAND);
         matrixStackIn.pushPose();
         boolean left = entitylivingbaseIn.isLeftHanded();
@@ -31,23 +40,27 @@ public class LayerKangarooItem extends RenderLayer<EntityKangaroo, ModelKangaroo
         translateToHand(matrixStackIn, left);
         matrixStackIn.translate(0F, 0.75F, -0.125F);
 
-        matrixStackIn.mulPose(Axis.XP.rotationDegrees(-110F));
-        matrixStackIn.mulPose(Axis.YP.rotationDegrees(180F));
+        matrixStackIn.rotate(Axis.XP.rotationDegrees(-110F));
+        matrixStackIn.rotate(Axis.YP.rotationDegrees(180F));
         matrixStackIn.scale(0.8F, 0.8F, 0.8F);
-        ItemInHandRenderer renderer = Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer();
-        renderer.renderItem(entitylivingbaseIn, itemstack, left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, matrixStackIn, bufferIn, packedLightIn);
+        ItemStackRenderState itemRenderState = new ItemStackRenderState();
+
+        Minecraft.getInstance().getItemModelResolver().updateForLiving(itemRenderState, itemstack, left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, entitylivingbaseIn);
+
+        itemRenderState.submit(matrixStackIn, bufferIn, packedLightIn, OverlayTexture.NO_OVERLAY, 0);
         matrixStackIn.popPose();
         matrixStackIn.popPose();
     }
 
     protected void translateToHand(PoseStack matrixStack, boolean left) {
-        this.getParentModel().root.translateAndRotate(matrixStack);
-        this.getParentModel().body.translateAndRotate(matrixStack);
-        this.getParentModel().chest.translateAndRotate(matrixStack);
+        ModelKangaroo model = (ModelKangaroo) ((CitadelEntityModelBridge<?>) this.getParentModel()).citadel();
+        model.root.translateAndRotate(matrixStack);
+        model.body.translateAndRotate(matrixStack);
+        model.chest.translateAndRotate(matrixStack);
         if(left){
-            this.getParentModel().arm_left.translateAndRotate(matrixStack);
+            model.arm_left.translateAndRotate(matrixStack);
         }else{
-            this.getParentModel().arm_right.translateAndRotate(matrixStack);
+            model.arm_right.translateAndRotate(matrixStack);
         }
     }
 }

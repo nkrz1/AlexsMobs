@@ -1,5 +1,8 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.entity.ai.*;
 import com.github.alexthe666.alexsmobs.entity.util.Maths;
@@ -10,21 +13,23 @@ import com.github.alexthe666.citadel.animation.Animation;
 import com.github.alexthe666.citadel.animation.AnimationHandler;
 import com.github.alexthe666.citadel.animation.IAnimatedEntity;
 import com.google.common.collect.Maps;
-import net.minecraft.Util;
+import com.mojang.serialization.DataResult;
+import net.minecraft.util.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -43,11 +48,11 @@ import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.util.LandRandomPos;
-import net.minecraft.world.entity.animal.Bee;
+import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.AbstractVillager;
-import net.minecraft.world.entity.npc.WanderingTrader;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -67,8 +72,10 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
+// NetworkHooks removed in NeoForge 1.21
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -90,24 +97,24 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
     private static final EntityDataAccessor<Integer> CARPET_COLOR = SynchedEntityData.defineId(EntityElephant.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> TRADER = SynchedEntityData.defineId(EntityElephant.class, EntityDataSerializers.BOOLEAN);
     public static final Map<DyeColor, Item> DYE_COLOR_ITEM_MAP = Util.make(Maps.newHashMap(), (map) -> {
-        map.put(DyeColor.WHITE, Items.WHITE_CARPET);
-        map.put(DyeColor.ORANGE, Items.ORANGE_CARPET);
-        map.put(DyeColor.MAGENTA, Items.MAGENTA_CARPET);
-        map.put(DyeColor.LIGHT_BLUE, Items.LIGHT_BLUE_CARPET);
-        map.put(DyeColor.YELLOW, Items.YELLOW_CARPET);
-        map.put(DyeColor.LIME, Items.LIME_CARPET);
-        map.put(DyeColor.PINK, Items.PINK_CARPET);
-        map.put(DyeColor.GRAY, Items.GRAY_CARPET);
-        map.put(DyeColor.LIGHT_GRAY, Items.LIGHT_GRAY_CARPET);
-        map.put(DyeColor.CYAN, Items.CYAN_CARPET);
-        map.put(DyeColor.PURPLE, Items.PURPLE_CARPET);
-        map.put(DyeColor.BLUE, Items.BLUE_CARPET);
-        map.put(DyeColor.BROWN, Items.BROWN_CARPET);
-        map.put(DyeColor.GREEN, Items.GREEN_CARPET);
-        map.put(DyeColor.RED, Items.RED_CARPET);
-        map.put(DyeColor.BLACK, Items.BLACK_CARPET);
+        map.put(DyeColor.WHITE, Items.CARPET.white());
+        map.put(DyeColor.ORANGE, Items.CARPET.orange());
+        map.put(DyeColor.MAGENTA, Items.CARPET.magenta());
+        map.put(DyeColor.LIGHT_BLUE, Items.CARPET.lightBlue());
+        map.put(DyeColor.YELLOW, Items.CARPET.yellow());
+        map.put(DyeColor.LIME, Items.CARPET.lime());
+        map.put(DyeColor.PINK, Items.CARPET.pink());
+        map.put(DyeColor.GRAY, Items.CARPET.gray());
+        map.put(DyeColor.LIGHT_GRAY, Items.CARPET.lightGray());
+        map.put(DyeColor.CYAN, Items.CARPET.cyan());
+        map.put(DyeColor.PURPLE, Items.CARPET.purple());
+        map.put(DyeColor.BLUE, Items.CARPET.blue());
+        map.put(DyeColor.BROWN, Items.CARPET.brown());
+        map.put(DyeColor.GREEN, Items.CARPET.green());
+        map.put(DyeColor.RED, Items.CARPET.red());
+        map.put(DyeColor.BLACK, Items.CARPET.black());
     });
-    private static final ResourceKey<LootTable> TRADER_LOOT = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath("alexsmobs", "gameplay/trader_elephant_chest"));
+    private static final Identifier TRADER_LOOT = Identifier.fromNamespaceAndPath("alexsmobs", "gameplay/trader_elephant_chest");
     public boolean forcedSit = false;
     public float prevSitProgress;
     public float sitProgress;
@@ -136,22 +143,17 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
     protected EntityElephant(EntityType type, Level world) {
         super(type, world);
         initElephantInventory();
+        // setMaxUpStep removed in 1.21
     }
 
     public static AttributeSupplier.Builder bakeAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 85.0D).add(Attributes.FOLLOW_RANGE, 32.0D).add(Attributes.KNOCKBACK_RESISTANCE, 0.9F).add(Attributes.ATTACK_DAMAGE, 10.0D).add(Attributes.MOVEMENT_SPEED, 0.35F).add(Attributes.STEP_HEIGHT, 1.5D);
+        return Monster.createMonsterAttributes().add(Attributes.TEMPT_RANGE, 10.0D).add(Attributes.MAX_HEALTH, 85.0D).add(Attributes.FOLLOW_RANGE, 32.0D).add(Attributes.KNOCKBACK_RESISTANCE, 0.9F).add(Attributes.ATTACK_DAMAGE, 10.0D).add(Attributes.MOVEMENT_SPEED, 0.35F);
     }
 
     @Nullable
     public static DyeColor getCarpetColor(ItemStack stack) {
-        Item item = stack.getItem();
-        for (Map.Entry<DyeColor, Item> entry : DYE_COLOR_ITEM_MAP.entrySet()) {
-            if (entry.getValue() != null && entry.getValue().equals(item)) {
-                return entry.getKey();
-            }
-        }
-        Block block = Block.byItem(item);
-        return block instanceof WoolCarpetBlock ? ((WoolCarpetBlock) block).getColor() : null;
+        Block lvt_1_1_ = Block.byItem(stack.getItem());
+        return lvt_1_1_ instanceof WoolCarpetBlock ? ((WoolCarpetBlock) lvt_1_1_).getColor() : null;
     }
 
     protected SoundEvent getAmbientSound() {
@@ -166,7 +168,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         return AMSoundRegistry.ELEPHANT_DIE.get();
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.elephantSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
@@ -175,7 +177,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         this.elephantInventory = new SimpleContainer(54){
 
             public boolean stillValid(Player player) {
-                return EntityElephant.this.isAlive() && EntityElephant.this.portalProcess == null;
+                return EntityElephant.this.isAlive() && EntityElephant.this.portalProcess == null /* TODO: isInsidePortal removed */;
             }
         };
         if (animalchest != null) {
@@ -209,7 +211,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         this.goalSelector.addGoal(2, new EntityElephant.PanicGoal());
         this.goalSelector.addGoal(2, new ElephantAIVillagerRide(this, 1D));
         this.goalSelector.addGoal(3, new BreedGoal(this, 1.0D));
-        this.goalSelector.addGoal(4, new TemptGoal(this, 1.0D, Ingredient.of(AMTagRegistry.ELEPHANT_TAMEABLES), false));
+        this.goalSelector.addGoal(4, new TemptGoal(this, 1.0D, Ingredient.of(this.registryAccess().lookupOrThrow(Registries.ITEM).getOrThrow(AMTagRegistry.ELEPHANT_TAMEABLES)), false));
         this.goalSelector.addGoal(5, new ElephantAIForageLeaves(this));
         this.goalSelector.addGoal(6, new FollowParentGoal(this, 1D));
         this.goalSelector.addGoal(7, new ElephantAIFollowCaravan(this, 0.5D));
@@ -289,7 +291,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         if (isStanding() && ++standingTime > maxStandTime) {
             this.setStanding(false);
             standingTime = 0;
-            maxStandTime = 75 + random.nextInt(50);
+            maxStandTime = 75 + this.getRandom().nextInt(50);
         }
         if (isSitting() && isStanding()) {
             this.setStanding(false);
@@ -297,8 +299,8 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         if (hasChestVarChanged && elephantInventory != null && !this.isChested()) {
             for (int i = 3; i < 18; i++) {
                 if (!elephantInventory.getItem(i).isEmpty()) {
-                    if (!this.level().isClientSide) {
-                        this.spawnAtLocation(elephantInventory.getItem(i), 1);
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        this.spawnAtLocation(serverLevel, elephantInventory.getItem(i), 1.0F);
                     }
                     elephantInventory.removeItemNoUpdate(i);
                 }
@@ -321,10 +323,10 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
             if (this.getAnimation() == ANIMATION_EAT && this.getAnimationTick() == 17) {
                 this.eatItemEffect(this.getMainHandItem());
                 if (this.getMainHandItem().is(AMTagRegistry.ELEPHANT_TAMEABLES) && !this.isTame() && (!isTusked() || isBaby()) && blossomThrowerUUID != null) {
-                    if (random.nextInt(3) == 0) {
+                    if (this.getRandom().nextInt(3) == 0) {
                         this.setTame(true, true);
-                        this.setOwnerUUID(blossomThrowerUUID);
-                        Player player = this.level().getPlayerByUUID(blossomThrowerUUID);
+                        this.setOwnerReference(EntityReference.of(blossomThrowerUUID));
+                        Player player = this.level() instanceof ServerLevel serverLevel ? serverLevel.getPlayerInAnyDimension(blossomThrowerUUID) : null;
                         if (player != null) {
                             this.tame(player);
                         }
@@ -370,7 +372,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
                 }
             }
         }
-        if (!this.level().isClientSide && target != null) {
+        if (!this.level().isClientSide() && target != null) {
             if (this.distanceTo(target) > this.getBbWidth() * 0.5F + 0.5F && this.getControllingPassenger() == null && this.isTusked() && this.hasLineOfSight(target) && this.getAnimation() == NO_ANIMATION && !charging && chargeCooldown == 0) {
                 this.setAnimation(ANIMATION_CHARGE_PREPARE);
             }
@@ -385,27 +387,33 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
                 this.setAnimation(ANIMATION_FLING);
             }
             if (this.distanceTo(target) < 2.1D && charging) {
-                target.knockback(1F, target.getX() - this.getX(), target.getZ() - this.getZ());
-                target.hasImpulse = true;
+                target.knockback(1F, target.getX() - this.getX(), target.getZ() - this.getZ(), this.damageSources().mobAttack(this), 1.0F);
+                target.needsSync = true;
                 target.setDeltaMovement(target.getDeltaMovement().add(0, 0.7F, 0));
-                target.hurt(this.damageSources().mobAttack(this), 2.4F * (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue());
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    target.hurtServer(serverLevel, this.damageSources().mobAttack(this), 2.4F * (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue());
+                }
                 launch(target, true);
                 this.charging = false;
                 this.chargeCooldown = 400;
             }
             double dist = this.distanceTo(target);
             if (dist < 4.5D + maxAttackMod && this.getAnimation() == ANIMATION_FLING && this.getAnimationTick() == 15) {
-                target.knockback(1F, target.getX() - this.getX(), target.getZ() - this.getZ());
+                target.knockback(1F, target.getX() - this.getX(), target.getZ() - this.getZ(), this.damageSources().mobAttack(this), 1.0F);
                 target.setDeltaMovement(target.getDeltaMovement().add(0, 0.3F, 0));
                 launch(target, false);
-                target.hurt(this.damageSources().mobAttack(this), (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue());
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    target.hurtServer(serverLevel, this.damageSources().mobAttack(this), (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue());
+                }
             }
             if (dist < 4.5D + maxAttackMod && this.getAnimation() == ANIMATION_STOMP && this.getAnimationTick() == 17) {
-                target.knockback(0.3F, target.getX() - this.getX(), target.getZ() - this.getZ());
-                target.hurt(this.damageSources().mobAttack(this), (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue());
+                target.knockback(0.3F, target.getX() - this.getX(), target.getZ() - this.getZ(), this.damageSources().mobAttack(this), 1.0F);
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    target.hurtServer(serverLevel, this.damageSources().mobAttack(this), (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue());
+                }
             }
         }
-        if (!this.level().isClientSide && this.getTarget() == null && this.getControllingPassenger() == null) {
+        if (!this.level().isClientSide() && this.getTarget() == null && this.getControllingPassenger() == null) {
             charging = false;
         }
         if (charging && !hasChargedSpeed) {
@@ -416,24 +424,28 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
             this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.35F);
             hasChargedSpeed = false;
         }
-        if (!this.level().isClientSide && this.getRandom().nextInt(400) == 0 && this.getAnimation() == NO_ANIMATION) {
+        if (!this.level().isClientSide() && this.getRandom().nextInt(400) == 0 && this.getAnimation() == NO_ANIMATION) {
             this.setAnimation(this.getRandom().nextBoolean() ? ANIMATION_TRUMPET_0 : ANIMATION_TRUMPET_1);
         }
         if (this.getAnimation() == ANIMATION_TRUMPET_0 && this.getAnimationTick() == 8 || this.getAnimation() == ANIMATION_TRUMPET_1 && this.getAnimationTick() == 4) {
-            this.gameEvent(GameEvent.ENTITY_ACTION);
+            this.gameEvent(GameEvent.ENTITY_INTERACT);
             this.playSound(AMSoundRegistry.ELEPHANT_TRUMPET.get(), this.getSoundVolume(), this.getVoicePitch());
         }
         if (this.isAlive() && charging) {
             for (Entity entity : this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(1.0D))) {
                 if (!(this.isTame() && isAlliedTo(entity)) && !(!this.isTame() && entity instanceof EntityElephant) && entity != this) {
-                    entity.hurt(this.damageSources().mobAttack(this), 8.0F + random.nextFloat() * 8.0F);
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        entity.hurtServer(serverLevel, this.damageSources().mobAttack(this), 8.0F + this.getRandom().nextFloat() * 8.0F);
+                    }
                     launch(entity, true);
                 }
             }
+            // setMaxUpStep removed in 1.21
         }else{
+            // setMaxUpStep removed in 1.21
         }
         if (!isTame() && isTrader()) {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 this.tryDespawn();
             }
         }
@@ -464,7 +476,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
             }
             this.despawnDelay = this.despawnDelay - 1;
             if (this.despawnDelay <= 0) {
-                this.dropLeash(true, false);
+                this.dropLeash();
                 this.elephantInventory.clearContent();
                 if(this.getControllingVillager() != null){
                     this.getControllingVillager().remove(RemovalReason.DISCARDED);
@@ -487,15 +499,15 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
     private void eatItemEffect(ItemStack heldItemMainhand) {
         this.gameEvent(GameEvent.EAT);
         this.playSound(SoundEvents.STRIDER_EAT, this.getVoicePitch(), this.getSoundVolume());
-        for (int i = 0; i < 8 + random.nextInt(3); i++) {
-            double d2 = this.random.nextGaussian() * 0.02D;
-            double d0 = this.random.nextGaussian() * 0.02D;
-            double d1 = this.random.nextGaussian() * 0.02D;
+        for (int i = 0; i < 8 + this.getRandom().nextInt(3); i++) {
+            double d2 = this.getRandom().nextGaussian() * 0.02D;
+            double d0 = this.getRandom().nextGaussian() * 0.02D;
+            double d1 = this.getRandom().nextGaussian() * 0.02D;
             float radius = this.getBbWidth() * 0.65F;
             float angle = (Maths.STARTING_ANGLE * this.yBodyRot);
             double extraX = radius * Mth.sin(Mth.PI + angle);
             double extraZ = radius * Mth.cos(angle);
-            ParticleOptions data = new ItemParticleOption(ParticleTypes.ITEM, heldItemMainhand);
+            ParticleOptions data = new ItemParticleOption(ParticleTypes.ITEM, heldItemMainhand.getItem());
             if (heldItemMainhand.getItem() instanceof BlockItem) {
                 data = new BlockParticleOption(ParticleTypes.BLOCK, ((BlockItem) heldItemMainhand.getItem()).getBlock().defaultBlockState());
             }
@@ -509,7 +521,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
 
     public boolean doHurtTarget(Entity entityIn) {
         if (this.getAnimation() == NO_ANIMATION && !this.charging) {
-            this.setAnimation(random.nextBoolean() ? ANIMATION_FLING : ANIMATION_STOMP);
+            this.setAnimation(this.getRandom().nextBoolean() ? ANIMATION_FLING : ANIMATION_STOMP);
         }
         return true;
     }
@@ -535,11 +547,13 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
             DyeColor color = getCarpetColor(stack);
             if (color != this.getColor()) {
                 if (this.getColor() != null) {
-                    this.spawnAtLocation(this.getCarpetItemBeingWorn());
+                    if (this.level() instanceof ServerLevel serverLevel) {
+                        this.spawnAtLocation(serverLevel, this.getCarpetItemBeingWorn());
+                    }
                 }
                 this.gameEvent(GameEvent.ENTITY_INTERACT);
                 this.playSound(SoundEvents.LLAMA_SWAG.value(), 1.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
-                if(!this.level().isClientSide && player instanceof ServerPlayer serverPlayer){
+                if(!this.level().isClientSide() && player instanceof ServerPlayer serverPlayer){
                     AMAdvancementTriggerRegistry.ELEPHANT_SWAG.get().trigger(serverPlayer);
                 }
                 stack.shrink(1);
@@ -547,11 +561,13 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
                 return InteractionResult.SUCCESS;
             }
             return InteractionResult.PASS;
-        } else if (owner && this.getColor() != null && stack.is(net.minecraft.world.item.Items.SHEARS)) {
+        } else if (owner && this.getColor() != null && stack.getItem() instanceof net.minecraft.world.item.ShearsItem) {
             this.gameEvent(GameEvent.ENTITY_INTERACT);
             this.playSound(SoundEvents.SHEEP_SHEAR, 1.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
             if (this.getColor() != null) {
-                this.spawnAtLocation(this.getCarpetItemBeingWorn());
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    this.spawnAtLocation(serverLevel, this.getCarpetItemBeingWorn());
+                }
             }
             this.setColor(null);
             return InteractionResult.SUCCESS;
@@ -562,19 +578,21 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
             }
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
-        } else if (owner && isChested() && stack.is(net.minecraft.world.item.Items.SHEARS)) {
+            return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+        } else if (owner && isChested() && stack.getItem() instanceof net.minecraft.world.item.ShearsItem) {
             this.gameEvent(GameEvent.ENTITY_INTERACT);
             this.playSound(SoundEvents.SHEEP_SHEAR, 1.0F, (this.random.nextFloat() - this.random.nextFloat()) * 0.2F + 1.0F);
-            this.spawnAtLocation(Blocks.CHEST);
-            for (int i = 0; i < elephantInventory.getContainerSize(); i++) {
-                this.spawnAtLocation(elephantInventory.getItem(i));
+            if (this.level() instanceof ServerLevel serverLevel) {
+                this.spawnAtLocation(serverLevel, Blocks.CHEST);
+                for (int i = 0; i < elephantInventory.getContainerSize(); i++) {
+                    this.spawnAtLocation(serverLevel, elephantInventory.getItem(i));
+                }
             }
             elephantInventory.clearContent();
             this.setChested(false);
             return InteractionResult.SUCCESS;
         } else if (owner && !this.isBaby() && type != InteractionResult.CONSUME) {
-            if(!this.level().isClientSide){
+            if(!this.level().isClientSide()){
                 player.startRiding(this);
             }
             return InteractionResult.SUCCESS;
@@ -582,9 +600,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         return type;
     }
 
-    public EntityDimensions getDefaultDimensions(Pose poseIn) {
-        return isTusked() && !isBaby() ? TUSKED_SIZE : super.getDefaultDimensions(poseIn);
-    }
+    // getDimensions is now final in 1.21, removed override
 
     @Override
     public Animation getAnimation() {
@@ -619,22 +635,19 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         return Items.AIR;
     }
 
-    protected void dropEquipment() {
-        super.dropEquipment();
+    @Override
+    protected void dropEquipment(ServerLevel serverLevel) {
+        super.dropEquipment(serverLevel);
         if (this.isChested()) {
-            if (!this.level().isClientSide) {
-                this.spawnAtLocation(Blocks.CHEST);
-            }
+            this.spawnAtLocation(serverLevel, Blocks.CHEST);
             for (int i = 0; i < elephantInventory.getContainerSize(); i++) {
-                this.spawnAtLocation(elephantInventory.getItem(i));
+                this.spawnAtLocation(serverLevel, elephantInventory.getItem(i));
             }
             elephantInventory.clearContent();
             this.setChested(false);
         }
         if (!this.isTrader() && this.getColor() != null) {
-            if (!this.level().isClientSide) {
-                this.spawnAtLocation(this.getCarpetItemBeingWorn());
-            }
+            this.spawnAtLocation(serverLevel, this.getCarpetItemBeingWorn());
             this.setColor(null);
         }
 
@@ -643,12 +656,13 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
     @Nullable
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverWorld, AgeableMob ageableEntity) {
-        EntityElephant baby = AMEntityRegistry.ELEPHANT.get().create(serverWorld);
-        baby.setTusked(this.getNearestTusked(level(), 15) == null || random.nextInt(2) == 0);
+        EntityElephant baby = AMEntityRegistry.ELEPHANT.get().create(serverWorld, EntitySpawnReason.BREEDING);
+        baby.setTusked(this.getNearestTusked(level(), 15) == null || this.getRandom().nextInt(2) == 0);
         return baby;
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    @Override
+    protected void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         compound.putBoolean("Tusked", this.isTusked());
         compound.putBoolean("ElephantSitting", this.isSitting());
@@ -661,58 +675,54 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         compound.putInt("Carpet", this.entityData.get(CARPET_COLOR));
         compound.putInt("DespawnDelay", this.despawnDelay);
         if (elephantInventory != null) {
-            ListTag nbttaglist = new ListTag();
+            RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, this.level().registryAccess());
+            List<CompoundTag> slotTags = new ArrayList<>();
             for (int i = 0; i < this.elephantInventory.getContainerSize(); ++i) {
                 ItemStack itemstack = this.elephantInventory.getItem(i);
                 if (!itemstack.isEmpty()) {
-                    CompoundTag CompoundNBT = new CompoundTag();
-                    CompoundNBT.putByte("Slot", (byte) i);
-                    net.minecraft.nbt.Tag saved = (net.minecraft.nbt.Tag) itemstack.saveOptional(this.level().registryAccess());
-                    nbttaglist.add(saved);
+                    DataResult<Tag> enc = ItemStack.CODEC.encodeStart(ops, itemstack);
+                    Tag tag = enc.getOrThrow();
+                    if (tag instanceof CompoundTag stackTag) {
+                        stackTag.putByte("Slot", (byte) i);
+                        slotTags.add(stackTag);
+                    }
                 }
             }
-            compound.put("Items", nbttaglist);
+            compound.store("Items", CompoundTag.CODEC.listOf(), slotTags);
         }
     }
 
     public boolean canBeAffected(MobEffectInstance potioneffectIn) {
-        if (potioneffectIn.is(MobEffects.WITHER)) {
+        if (potioneffectIn.getEffect() == MobEffects.WITHER) {
             return false;
         }
         return super.canBeAffected(potioneffectIn);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    @Override
+    protected void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        this.setTame(compound.getBoolean("Tamed"), false);
-        this.setTusked(compound.getBoolean("Tusked"));
-        this.setStanding(compound.getBoolean("Standing"));
-        this.setOrderedToSit(compound.getBoolean("ElephantSitting"));
-        this.setChested(compound.getBoolean("Chested"));
-        this.setTrader(compound.getBoolean("Trader"));
-        this.forcedSit = compound.getBoolean("ForcedToSit");
-        this.chargeCooldown = compound.getInt("ChargeCooldown");
-        this.entityData.set(CARPET_COLOR, compound.getInt("Carpet"));
-        if (elephantInventory != null) {
-            ListTag nbttaglist = compound.getList("Items", 10);
-            this.initElephantInventory();
-            for (int i = 0; i < nbttaglist.size(); ++i) {
-                CompoundTag CompoundNBT = nbttaglist.getCompound(i);
-                int j = CompoundNBT.getByte("Slot") & 255;
-                this.elephantInventory.setItem(j, ItemStack.parseOptional(this.registryAccess(), CompoundNBT));
+        this.setTame(compound.getBooleanOr("Tamed", false), false);
+        this.setTusked(compound.getBooleanOr("Tusked", false));
+        this.setStanding(compound.getBooleanOr("Standing", false));
+        this.setOrderedToSit(compound.getBooleanOr("ElephantSitting", false));
+        this.setChested(compound.getBooleanOr("Chested", false));
+        this.setTrader(compound.getBooleanOr("Trader", false));
+        this.forcedSit = compound.getBooleanOr("ForcedToSit", false);
+        this.chargeCooldown = compound.getIntOr("ChargeCooldown", 0);
+        this.entityData.set(CARPET_COLOR, compound.getIntOr("Carpet", 0));
+        this.initElephantInventory();
+        compound.read("Items", CompoundTag.CODEC.listOf()).ifPresent(list -> {
+            RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, this.level().registryAccess());
+            for (CompoundTag slotTag : list) {
+                int j = slotTag.getByteOr("Slot", (byte) 0) & 255;
+                CompoundTag itemPart = slotTag.copy();
+                itemPart.remove("Slot");
+                ItemStack.CODEC.parse(ops, itemPart).result().ifPresent(stack -> this.elephantInventory.setItem(j, stack));
             }
-        } else {
-            ListTag nbttaglist = compound.getList("Items", 10);
-            this.initElephantInventory();
-            for (int i = 0; i < nbttaglist.size(); ++i) {
-                CompoundTag CompoundNBT = nbttaglist.getCompound(i);
-                int j = CompoundNBT.getByte("Slot") & 255;
-                this.initElephantInventory();
-                this.elephantInventory.setItem(j, ItemStack.parseOptional(this.registryAccess(), CompoundNBT));
-            }
-        }
-        if (compound.contains("DespawnDelay", 99)) {
-            this.despawnDelay = compound.getInt("DespawnDelay");
+        });
+        if (compound.getInt("DespawnDelay").isPresent()) {
+            this.despawnDelay = compound.getIntOr("DespawnDelay", 0);
         }
 
     }
@@ -738,11 +748,11 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
 
     public void die(DamageSource cause) {
         super.die(cause);
-        if (elephantInventory != null && !this.level().isClientSide) {
+        if (elephantInventory != null && this.level() instanceof ServerLevel serverLevel) {
             for (int i = 0; i < elephantInventory.getContainerSize(); ++i) {
                 ItemStack itemstack = elephantInventory.getItem(i);
                 if (!itemstack.isEmpty()) {
-                    this.spawnAtLocation(itemstack, 0.0F);
+                    this.spawnAtLocation(serverLevel, itemstack, 0.0F);
                 }
             }
         }
@@ -776,7 +786,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @Nullable SpawnGroupData spawnDataIn) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @Nullable SpawnGroupData spawnDataIn) {
         if (spawnDataIn instanceof AgeableMob.AgeableMobGroupData) {
             AgeableMob.AgeableMobGroupData lvt_6_1_ = (AgeableMob.AgeableMobGroupData) spawnDataIn;
             if (lvt_6_1_.getGroupSize() == 0) {
@@ -835,8 +845,8 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
     public void onGetItem(ItemEntity e) {
         ItemStack duplicate = e.getItem().copy();
         duplicate.setCount(1);
-        if (!this.getItemInHand(InteractionHand.MAIN_HAND).isEmpty() && !this.level().isClientSide) {
-            this.spawnAtLocation(this.getItemInHand(InteractionHand.MAIN_HAND), 0.0F);
+        if (!this.getItemInHand(InteractionHand.MAIN_HAND).isEmpty() && this.level() instanceof ServerLevel serverLevel) {
+            this.spawnAtLocation(serverLevel, this.getItemInHand(InteractionHand.MAIN_HAND), 0.0F);
         }
         Entity itemThrower = e.getOwner();
         if (duplicate.is(AMTagRegistry.ELEPHANT_TAMEABLES) && itemThrower != null) {
@@ -855,7 +865,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
 
     public void addElephantLoot(@Nullable Player player, int seed) {
         if (this.level().getServer() != null) {
-            LootTable loottable = this.level().getServer().reloadableRegistries().getLootTable(TRADER_LOOT);
+            LootTable loottable = this.level().getServer().reloadableRegistries().getLootTable(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, TRADER_LOOT));
 
             LootParams.Builder lootcontext$builder = (new LootParams.Builder((ServerLevel) this.level()));
 
@@ -895,12 +905,13 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
     }
 
     public void positionRider(Entity passenger, Entity.MoveFunction moveFunc) {
-        if (this.isPassengerOfSameVehicle(passenger) && passenger instanceof LivingEntity && !this.touchingUnloadedChunk()) {
+        if (this.hasPassenger(passenger)) {
             float standAdd = -0.3F * standProgress;
             float scale = this.isBaby() ? 0.5F : this.isTusked() ? 1.1F : 1.0F;
             float sitAdd = -0.065F * sitProgress;
             float scaleY = scale * (2.4F * sitAdd - 0.4F * standAdd);
             if (passenger instanceof AbstractVillager) {
+                AbstractVillager villager = (AbstractVillager) passenger;
                 scaleY -= 0.3F;
             }
             float radius = scale * (0.5F + standAdd);
@@ -916,12 +927,8 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
             }
             double extraX = radius * Mth.sin(Mth.PI + angle);
             double extraZ = radius * Mth.cos(angle);
-            double passengerYOffset = passenger instanceof Player ? -0.35D : 0.0D;
-            passenger.setYBodyRot(this.yBodyRot);
-            passenger.fallDistance = 0.0F;
-            moveFunc.accept(passenger, this.getX() + extraX, this.getY() + this.getPassengersRidingOffset() + scaleY + passengerYOffset, this.getZ() + extraZ);
-        } else {
-            super.positionRider(passenger, moveFunc);
+
+            passenger.setPos(this.getX() + extraX, this.getY() + this.getBbHeight() * 0.75 + scaleY + 0, this.getZ() + extraZ);
         }
     }
 
@@ -940,6 +947,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         if(player.zza != 0 || player.xxa != 0){
             this.setRot(player.getYRot(), player.getXRot() * 0.25F);
             this.yRotO = this.yBodyRot = this.yHeadRot = this.getYRot();
+            // setMaxUpStep removed in 1.21
             this.getNavigation().stop();
             this.setTarget(null);
             this.setSprinting(true);
@@ -954,10 +962,13 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
         float scale = this.isBaby() ? 0.5F : this.isTusked() ? 1.1F : 1.0F;
         float f = Math.min(0.25F, this.walkAnimation.speed());
         float f1 = this.walkAnimation.position();
-        return (double) this.getBbHeight() - (0.2F * scale) - scale * ((double) (0.1F * Mth.cos(f1 * 1.4F) * 1.4F * f));
+        float sitAdd = 0.01F * 0;
+        float standAdd = 0.07F * 0;
+        return (double) this.getBbHeight() - 0.05F - scale * ((double) (0.1F * Mth.cos(f1 * 1.4F) * 1.4F * f) + sitAdd + standAdd);
     }
 
-    public boolean isAlliedTo(Entity entityIn) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
         if (this.isTame()) {
             LivingEntity livingentity = this.getOwner();
             if (entityIn == livingentity) {
@@ -971,7 +982,7 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
             }
         }
 
-        return super.isAlliedTo(entityIn);
+        return super.considersEntityAsAlly(entityIn);
     }
 
     public void travel(Vec3 vec3d) {
@@ -985,8 +996,8 @@ public class EntityElephant extends TamableAnimal implements ITargetsDroppedItem
     }
 
     public void openGUI(Player playerEntity) {
-        if (!this.level().isClientSide && (!this.hasPassenger(playerEntity))) {
-            ((ServerPlayer)playerEntity).openMenu( new MenuProvider() {
+        if (!this.level().isClientSide() && (!this.hasPassenger(playerEntity))) {
+            ((ServerPlayer) playerEntity).openMenu( new MenuProvider() {
                 @Override
                 public AbstractContainerMenu createMenu(int p_createMenu_1_, Inventory p_createMenu_2_, Player p_createMenu_3_) {
                     return ChestMenu.sixRows(p_createMenu_1_, p_createMenu_2_, elephantInventory);

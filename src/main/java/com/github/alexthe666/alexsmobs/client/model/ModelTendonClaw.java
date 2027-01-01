@@ -7,7 +7,7 @@ import com.github.alexthe666.citadel.client.model.AdvancedModelBox;
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 
-public class ModelTendonClaw extends AdvancedEntityModel<EntityTendonSegment> {
+public class ModelTendonClaw extends AlexAdvancedEntityModel<EntityTendonSegment> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox claw1;
     private final AdvancedModelBox claw2;

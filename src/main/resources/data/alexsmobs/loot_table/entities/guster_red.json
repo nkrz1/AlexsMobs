@@ -9,7 +9,7 @@
           "unenchanted_chance": 0.2,
           "enchanted_chance": {
             "type": "minecraft:linear",
-            "base": 0.30000000000000004,
+            "base": 0.2,
             "per_level_above_first": 0.1
           }
         }
@@ -17,7 +17,7 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "alexsmobs:guster_eye",
           "weight": 1
         }
@@ -28,7 +28,7 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
+          "type": "minecraft:item",
           "name": "minecraft:red_sand",
           "weight": 1,
           "functions": [
@@ -36,16 +36,18 @@
               "function": "set_count",
               "count": {
                 "min": 0,
-                "max": 3
+                "max": 3,
+                "type": "minecraft:uniform"
               }
             },
             {
               "function": "minecraft:enchanted_count_increase",
+              "enchantment": "minecraft:looting",
               "count": {
                 "min": 0,
-                "max": 1
-              },
-              "enchantment": "minecraft:looting"
+                "max": 1,
+                "type": "minecraft:uniform"
+              }
             },
             {
               "function": "minecraft:furnace_smelt",

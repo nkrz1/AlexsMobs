@@ -1,20 +1,16 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    " SN",
-    "SNS",
-    "NS "
-  ],
-  "key": {
-    "N": {
-      "tag": "c:ingots/netherite"
-    },
-    "S": {
-      "item": "alexsmobs:straddlite"
-    }
-  },
-  "result": {
-    "id": "alexsmobs:straddleboard",
-    "count": 1
-  }
+    "type":  "minecraft:crafting_shaped",
+    "pattern":  [
+                    " SN",
+                    "SNS",
+                    "NS "
+                ],
+    "key":  {
+                "S":  "alexsmobs:straddlite",
+                "N":  "#c:ingots/netherite"
+            },
+    "result":  {
+                   "id":  "alexsmobs:straddleboard",
+                   "count":  1
+               }
 }

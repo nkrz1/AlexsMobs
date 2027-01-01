@@ -1,35 +1,49 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelBlobfish;
 import com.github.alexthe666.alexsmobs.client.model.ModelBlobfishDepressurized;
 import com.github.alexthe666.alexsmobs.entity.EntityBlobfish;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderBlobfish extends MobRenderer<EntityBlobfish, EntityModel<EntityBlobfish>> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/blobfish.png");
-    private static final ResourceLocation TEXTURE_DEPRESSURIZED = ResourceLocation.parse("alexsmobs:textures/entity/blobfish_depressurized.png");
-    private final ModelBlobfish modelFish = new ModelBlobfish();
-    private final ModelBlobfishDepressurized modelDepressurized = new ModelBlobfishDepressurized();
+public class RenderBlobfish extends MobRenderer<EntityBlobfish, LivingEntityRenderState, CitadelEntityModelBridge<EntityBlobfish>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/blobfish.png");
+    private static final Identifier TEXTURE_DEPRESSURIZED = Identifier.parse("alexsmobs:textures/entity/blobfish_depressurized.png");
+    private final CitadelEntityModelBridge<EntityBlobfish> fishBridge;
+    private final CitadelEntityModelBridge<EntityBlobfish> depressurizedBridge;
 
+    @SuppressWarnings("unchecked")
     public RenderBlobfish(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelBlobfish(), 0.35F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelBlobfish()), 0.35F);
+        this.fishBridge = (CitadelEntityModelBridge<EntityBlobfish>) (Object) this.model;
+        this.depressurizedBridge = new CitadelEntityModelBridge<>(new ModelBlobfishDepressurized());
     }
 
-    protected void scale(EntityBlobfish entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
-        if(entitylivingbaseIn.isDepressurized()){
-            model = modelDepressurized;
-        }else{
-            model = modelFish;
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
+    }
+
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+        EntityBlobfish entity = AlexsMobsClientKeys.getLiving(state) instanceof EntityBlobfish b ? b : null;
+        if (entity != null) {
+            this.model = entity.isDepressurized() ? this.depressurizedBridge : this.fishBridge;
+            float s = entity.getBlobfishScale();
+            matrixStackIn.scale(s, s, s);
         }
-        matrixStackIn.scale(entitylivingbaseIn.getBlobfishScale(), entitylivingbaseIn.getBlobfishScale(), entitylivingbaseIn.getBlobfishScale());
     }
 
-
-    public ResourceLocation getTextureLocation(EntityBlobfish entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
+        EntityBlobfish entity = AlexsMobsClientKeys.getLiving(state) instanceof EntityBlobfish b ? b : null;
+        if (entity == null) {
+            return TEXTURE;
+        }
         return entity.isDepressurized() ? TEXTURE_DEPRESSURIZED : TEXTURE;
     }
 }

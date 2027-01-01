@@ -2,10 +2,10 @@
   "display": {
     "icon": {
       "id": "alexsmobs:tab_icon",
+      "nbt": "{DisplayEntityType:\"alexsmobs:elephant\", DisplayMobFlags:99}",
       "components": {
-        "minecraft:custom_data": {
-          "DisplayEntityType": "alexsmobs:elephant",
-          "DisplayMobFlags": 99
+        "alexsmobs:tab_icon_display": {
+          "display_entity_type": "alexsmobs:elephant"
         }
       }
     },
@@ -23,8 +23,11 @@
       "trigger": "minecraft:tame_animal",
       "conditions": {
         "entity": {
-          "type": "alexsmobs:elephant",
-          "nbt": "{Tusked:true}"
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "alexsmobs:elephant"
+          }
         }
       }
     }

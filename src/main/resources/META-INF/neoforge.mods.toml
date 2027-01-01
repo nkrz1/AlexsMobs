@@ -1,0 +1,42 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="LGPL-3.0"
+issueTrackerURL="https://github.com/AlexModGuy/AlexsMobs/issues"
+
+[[mods]]
+modId="alexsmobs"
+version="1.22.9-26.3"
+displayName="Alex's Mobs"
+displayURL="https://www.curseforge.com/minecraft/mc-mods/alexs-mobs"
+bannerFile="alexs_mobs.png"
+iconFile="alexs_mobs.png"
+authors="Alexthe668, Carro1001, Paint_Ninja"
+credits="Alexthe668, Carro1001, Paint_Ninja, Raguto, Astryxion"
+description='''New, original, engaging, and aesthetic mobs for Minecraft.'''
+
+[[mixins]]
+config = "mixins.alexsmobs.json"
+
+[[dependencies.alexsmobs]]
+    modId="citadel"
+    type="required"
+    versionRange="[2.7.2,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.alexsmobs]]
+    modId="neoforge"
+    type="required"
+    versionRange="[26.3,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.alexsmobs]]
+    modId="minecraft"
+    type="required"
+    versionRange="[26.3,)"
+    ordering="NONE"
+    side="BOTH"
+
+[modproperties.alexsmobs]
+    catalogueItemIcon="alexsmobs:bear_dust"

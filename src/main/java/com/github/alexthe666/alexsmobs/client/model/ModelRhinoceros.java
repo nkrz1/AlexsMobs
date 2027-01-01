@@ -12,7 +12,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.util.Mth;
 
-public class ModelRhinoceros extends AdvancedEntityModel<EntityRhinoceros> {
+public class ModelRhinoceros extends AlexAdvancedEntityModel<EntityRhinoceros> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox leftLeg;
@@ -250,6 +250,7 @@ public class ModelRhinoceros extends AdvancedEntityModel<EntityRhinoceros> {
         return ImmutableList.of(root);
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
         if (this.young) {
@@ -266,7 +267,7 @@ public class ModelRhinoceros extends AdvancedEntityModel<EntityRhinoceros> {
             matrixStackIn.scale(0.5F, 0.5F, 0.5F);
             matrixStackIn.translate(0.0D, 1.3D, 0D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
             head.setScale(1, 1, 1);
@@ -278,7 +279,7 @@ public class ModelRhinoceros extends AdvancedEntityModel<EntityRhinoceros> {
         } else {
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
         }

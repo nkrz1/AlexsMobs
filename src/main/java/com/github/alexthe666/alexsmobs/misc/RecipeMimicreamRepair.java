@@ -2,14 +2,14 @@ package com.github.alexthe666.alexsmobs.misc;
 
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.item.AMItemRegistry;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
@@ -19,8 +19,21 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 
 public class RecipeMimicreamRepair extends CustomRecipe {
+    public static final MapCodec<RecipeMimicreamRepair> MAP_CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
+            CraftingBookCategory.CODEC.optionalFieldOf("category", CraftingBookCategory.MISC).forGetter(RecipeMimicreamRepair::category)
+    ).apply(inst, RecipeMimicreamRepair::new));
+    public static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, RecipeMimicreamRepair> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(MAP_CODEC.codec());
+
+    private final CraftingBookCategory category;
+
     public RecipeMimicreamRepair(CraftingBookCategory category) {
-        super(category);
+        super();
+        this.category = category;
+    }
+
+    @Override
+    public CraftingBookCategory category() {
+        return this.category;
     }
 
     /**
@@ -50,14 +63,15 @@ public class RecipeMimicreamRepair extends CustomRecipe {
     }
 
     public boolean isBlacklisted(ItemStack stack) {
-        ResourceLocation name = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        Identifier name = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return name != null && AMConfig.mimicreamBlacklist.contains(name.toString());
     }
 
     /**
      * Returns an Item that is the result of this recipe
      */
-    public ItemStack assemble(CraftingInput inv, HolderLookup.Provider registries) {
+    @Override
+    public ItemStack assemble(CraftingInput inv) {
         ItemStack damageableStack = ItemStack.EMPTY;
         int mimicreamCount = 0;
 
@@ -78,17 +92,19 @@ public class RecipeMimicreamRepair extends CustomRecipe {
             ItemStack itemstack2 = damageableStack.copy();
 
             if (damageableStack.is(AMItemRegistry.GHOSTLY_PICKAXE.get())) {
-                CustomData.update(DataComponents.CUSTOM_DATA, itemstack2, tag -> {
-                    if (tag.contains("Items")) {
-                        tag.remove("Items");
-                    }
-                });
+                itemstack2.remove(DataComponents.CONTAINER);
             }
-            ItemEnchantments enchantments = itemstack2.getOrDefault(DataComponents.ENCHANTMENTS,
-                    ItemEnchantments.EMPTY);
-            ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(enchantments);
-            mutable.removeIf(holder -> holder.is(Enchantments.MENDING));
-            itemstack2.set(DataComponents.ENCHANTMENTS, mutable.toImmutable());
+
+            ItemEnchantments existing = itemstack2.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+            ItemEnchantments.Mutable withoutMending = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            for (var e : existing.entrySet()) {
+                boolean isMending = e.getKey().unwrapKey().map(k -> k.equals(Enchantments.MENDING)).orElse(false);
+                if (!isMending) {
+                    withoutMending.set(e.getKey(), e.getIntValue());
+                }
+            }
+            itemstack2.set(DataComponents.ENCHANTMENTS, withoutMending.toImmutable());
+
             itemstack2.setDamageValue(itemstack2.getMaxDamage());
             return itemstack2;
         } else {
@@ -96,30 +112,13 @@ public class RecipeMimicreamRepair extends CustomRecipe {
         }
     }
 
-    public NonNullList<ItemStack> getRemainingItems(CraftingContainer inv) {
-        NonNullList<ItemStack> nonnulllist = NonNullList.withSize(inv.getContainerSize(), ItemStack.EMPTY);
-
-        for (int i = 0; i < nonnulllist.size(); ++i) {
-            ItemStack itemstack = inv.getItem(i);
-            if (itemstack.hasCraftingRemainingItem()) {
-                nonnulllist.set(i, itemstack.getCraftingRemainingItem());
-            } else if (itemstack.isDamageableItem()) {
-                ItemStack itemstack1 = itemstack.copy();
-                itemstack1.setCount(1);
-                nonnulllist.set(i, itemstack1);
-                break;
-            }
-        }
-
-        return nonnulllist;
-    }
-
-    public RecipeSerializer<?> getSerializer() {
+    @Override
+    public RecipeSerializer<RecipeMimicreamRepair> getSerializer() {
         return AMRecipeRegistry.MIMICREAM_RECIPE.get();
     }
 
     /**
-     * Used to determine if this recipe can fit in a grid of the given width/height
+     * Used to determine if a recipe can fit in a grid of the given width/height
      */
     public boolean canCraftInDimensions(int width, int height) {
         return width >= 3 && height >= 3;

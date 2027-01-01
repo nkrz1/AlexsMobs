@@ -3,8 +3,8 @@
     "icon": {
       "id": "alexsmobs:tab_icon",
       "components": {
-        "minecraft:custom_data": {
-          "DisplayEntityType": "alexsmobs:capuchin_monkey"
+        "alexsmobs:tab_icon_display": {
+          "display_entity_type": "alexsmobs:capuchin_monkey"
         }
       }
     },
@@ -21,7 +21,11 @@
       "trigger": "minecraft:tame_animal",
       "conditions": {
         "entity": {
-          "type": "alexsmobs:capuchin_monkey"
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "alexsmobs:capuchin_monkey"
+          }
         }
       }
     }

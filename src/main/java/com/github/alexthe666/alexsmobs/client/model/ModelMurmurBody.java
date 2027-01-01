@@ -7,7 +7,7 @@ import com.github.alexthe666.citadel.client.model.AdvancedModelBox;
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 
-public class ModelMurmurBody extends AdvancedEntityModel<EntityMurmur> {
+public class ModelMurmurBody extends AlexAdvancedEntityModel<EntityMurmur> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox arms;

@@ -10,7 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.util.Mth;
 
-public class ModelBaldEagle extends AdvancedEntityModel<EntityBaldEagle> {
+public class ModelBaldEagle extends AlexAdvancedEntityModel<EntityBaldEagle> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox legL;
@@ -230,6 +230,7 @@ public class ModelBaldEagle extends AdvancedEntityModel<EntityBaldEagle> {
 
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
         if (this.young) {
@@ -240,7 +241,7 @@ public class ModelBaldEagle extends AdvancedEntityModel<EntityBaldEagle> {
             matrixStackIn.scale(0.5F, 0.5F, 0.5F);
             matrixStackIn.translate(0.0D, 1.5D, 0D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+                p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
             });
             matrixStackIn.popPose();
             this.head.setScale(1F, 1F, 1F);
@@ -248,7 +249,7 @@ public class ModelBaldEagle extends AdvancedEntityModel<EntityBaldEagle> {
             this.head.setScale(1F, 1F, 1F);
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+                p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
             });
             matrixStackIn.popPose();
         }

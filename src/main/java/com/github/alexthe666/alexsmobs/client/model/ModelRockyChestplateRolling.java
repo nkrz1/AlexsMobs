@@ -6,7 +6,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.world.entity.LivingEntity;
 
-public class ModelRockyChestplateRolling extends AdvancedEntityModel<LivingEntity> {
+public class ModelRockyChestplateRolling extends AlexAdvancedEntityModel<LivingEntity> {
     private final AdvancedModelBox Body;
     private final AdvancedModelBox LeftArm;
     private final AdvancedModelBox RightArm;

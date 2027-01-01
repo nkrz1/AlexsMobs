@@ -2,22 +2,22 @@ package com.github.alexthe666.alexsmobs.client.gui;
 
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.inventory.MenuTransmutationTable;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 
 public class GUITransmutationTable extends AbstractContainerScreen<MenuTransmutationTable> {
-    public static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/gui/transmutation_table.png");
+    public static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/gui/transmutation_table.png");
     private int tickCount = 0;
     private ButtonTransmute transmuteBtn1;
     private ButtonTransmute transmuteBtn2;
     private ButtonTransmute transmuteBtn3;
 
     public GUITransmutationTable(MenuTransmutationTable menu, Inventory inventory, Component name) {
-        super(menu, inventory, name);
-        this.imageHeight = 201;
+        super(menu, inventory, name, DEFAULT_IMAGE_WIDTH, 201);
     }
 
     @Override
@@ -39,20 +39,21 @@ public class GUITransmutationTable extends AbstractContainerScreen<MenuTransmuta
         transmuteBtn3.visible = false;
     }
 
-    public void render(GuiGraphics guiGraphics, int x, int y, float partialTick) {
-        this.renderBackground(guiGraphics, x, y, partialTick);
-        this.renderBg(guiGraphics, partialTick, x, y);
-        super.render(guiGraphics, x, y, partialTick);
-        this.renderItemsTransmute(guiGraphics, x, y);
-        this.renderTooltip(guiGraphics, x, y);
-    }
-
-    protected void renderBg(GuiGraphics guiGraphics, float f, int x, int y) {
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTicks);
         int i = this.leftPos;
         int j = this.topPos;
-        guiGraphics.blit(TEXTURE, i, j, 0, 0, this.imageWidth, this.imageHeight);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
     }
 
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+        this.renderItemsTransmute(guiGraphics, mouseX, mouseY);
+    }
+
+    @Override
     protected void containerTick() {
         tickCount++;
         boolean thingIn = !this.menu.getSlot(0).getItem().isEmpty();
@@ -61,18 +62,19 @@ public class GUITransmutationTable extends AbstractContainerScreen<MenuTransmuta
         transmuteBtn3.visible = !AlexsMobs.PROXY.getDisplayTransmuteResult(2).isEmpty() && thingIn;
     }
 
-    protected void renderLabels(GuiGraphics guiGraphics, int x, int y) {
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor guiGraphics, int x, int y) {
         this.titleLabelX = (this.imageWidth - this.font.width(this.title)) / 2;
-        guiGraphics.drawString(font, this.title, this.titleLabelX, this.titleLabelY, 0X4EFF21, false);
+        guiGraphics.text(font, this.title, this.titleLabelX, this.titleLabelY, 0X4EFF21, false);
     }
 
-    protected void renderItemsTransmute(GuiGraphics guiGraphics, int x, int y) {
+    protected void renderItemsTransmute(GuiGraphicsExtractor guiGraphics, int x, int y) {
         int i = this.leftPos;
         int j = this.topPos;
         if (!this.menu.getSlot(0).getItem().isEmpty()) {
-            guiGraphics.renderItem(AlexsMobs.PROXY.getDisplayTransmuteResult(0), i + 31, j + 17);
-            guiGraphics.renderItem(AlexsMobs.PROXY.getDisplayTransmuteResult(1), i + 31, j + 36);
-            guiGraphics.renderItem(AlexsMobs.PROXY.getDisplayTransmuteResult(2), i + 31, j + 55);
+            guiGraphics.item(AlexsMobs.PROXY.getDisplayTransmuteResult(0), i + 31, j + 17);
+            guiGraphics.item(AlexsMobs.PROXY.getDisplayTransmuteResult(1), i + 31, j + 36);
+            guiGraphics.item(AlexsMobs.PROXY.getDisplayTransmuteResult(2), i + 31, j + 55);
         }
     }
 

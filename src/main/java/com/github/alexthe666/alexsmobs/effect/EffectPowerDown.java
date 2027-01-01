@@ -1,10 +1,11 @@
 package com.github.alexthe666.alexsmobs.effect;
 
+import com.github.alexthe666.alexsmobs.entity.AMEntityRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -16,12 +17,11 @@ public class EffectPowerDown extends MobEffect {
 
     protected EffectPowerDown() {
         super(MobEffectCategory.NEUTRAL, 0x00000);
-        this.addAttributeModifier(Attributes.MOVEMENT_SPEED, ResourceLocation.parse("alexsmobs:power_down_speed"), -1.0D, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        this.addAttributeModifier(Attributes.MOVEMENT_SPEED, net.minecraft.resources.Identifier.parse("alexsmobs:power_down_speed"), (double)-1.0F, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     }
 
-    @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-        if(entity.getDeltaMovement().y > 0 && !entity.isInWaterOrBubble()){
+        if(entity.getDeltaMovement().y > 0 && !AMEntityRegistry.isInWaterOrBubble(entity)){
             entity.setDeltaMovement(entity.getDeltaMovement().multiply(1, 0, 1));
         }
         if(firstDuration == lastDuration){
@@ -49,9 +49,17 @@ public class EffectPowerDown extends MobEffect {
     }
 
     @Override
-    public void onEffectStarted(LivingEntity entity, int amplifier) {
+    public void removeAttributeModifiers(AttributeMap map) {
         lastDuration = -1;
         firstDuration = -1;
+        super.removeAttributeModifiers(map);
+    }
+
+    @Override
+    public void addAttributeModifiers(AttributeMap map, int i) {
+        lastDuration = -1;
+        firstDuration = -1;
+        super.addAttributeModifiers(map, i);
     }
 
     public String getDescriptionId() {

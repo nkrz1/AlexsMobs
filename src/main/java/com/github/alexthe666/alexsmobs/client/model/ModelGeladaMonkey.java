@@ -9,7 +9,7 @@ import com.github.alexthe666.citadel.client.model.ModelAnimator;
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 
-public class ModelGeladaMonkey extends AdvancedEntityModel<EntityGeladaMonkey> {
+public class ModelGeladaMonkey extends AlexAdvancedEntityModel<EntityGeladaMonkey> {
 	private final AdvancedModelBox root;
 	private final AdvancedModelBox body;
 	private final AdvancedModelBox tail;

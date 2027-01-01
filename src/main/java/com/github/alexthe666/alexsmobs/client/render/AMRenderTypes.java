@@ -1,438 +1,462 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
 import com.github.alexthe666.alexsmobs.AlexsMobs;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexMultiConsumer;
-import net.minecraft.Util;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.blockentity.TheEndPortalRenderer;
-import net.minecraft.resources.ResourceLocation;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.StagedVertexBuffer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.util.Util;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.rendertype.TextureTransform;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 
-public class AMRenderTypes extends RenderType {
+/**
+ * Custom {@link RenderType} factories for Alex's Mobs. Minecraft 26.1 uses {@link RenderSetup} instead of
+ * {@code RenderStateShard} / {@code CompositeState}.
+ */
+public final class AMRenderTypes {
 
-    public static final ResourceLocation STATIC_TEXTURE = ResourceLocation.parse("alexsmobs:textures/static.png");
-    // Use DefaultVertexFormat.NEW_ENTITY for entity rendering
-    public static final VertexFormat AM_NEW_ENTITY = DefaultVertexFormat.NEW_ENTITY;
+    private AMRenderTypes() {
+    }
+
+    public static final Identifier STATIC_TEXTURE = Identifier.parse("alexsmobs:textures/static.png");
 
     private static boolean encounteredMultiConsumerError = false;
 
-    protected static final RenderStateShard.TexturingStateShard RAINBOW_TEXTURING = new RenderStateShard.TexturingStateShard(
-            "entity_glint_texturing", () -> {
-                setupRainbowTexturing(1.2F, 4L);
-            }, () -> {
-                RenderSystem.resetTextureMatrix();
-            });
-    protected static final RenderStateShard.TexturingStateShard COMB_JELLY_TEXTURING = new RenderStateShard.TexturingStateShard(
-            "entity_glint_texturing", () -> {
-                setupRainbowTexturing(2F, 16L);
-            }, () -> {
-                RenderSystem.resetTextureMatrix();
-            });
-    protected static final RenderStateShard.TexturingStateShard RAINBOW_TEXTURING_LARGE = new RenderStateShard.TexturingStateShard(
-            "entity_glint_texturing", () -> {
-                setupRainbowTexturing2(5F, 14L);
-            }, () -> {
-                RenderSystem.resetTextureMatrix();
-            });
-    protected static final RenderStateShard.TexturingStateShard WEEZER_TEXTURING = new RenderStateShard.TexturingStateShard(
-            "entity_glint_texturing", () -> {
-                setupRainbowTexturing2(7F, 16L);
-            }, () -> {
-                RenderSystem.resetTextureMatrix();
-            });
-    protected static final RenderStateShard.TexturingStateShard STATIC_PORTAL_TEXTURING = new RenderStateShard.TexturingStateShard(
-            "entity_glint_texturing", () -> {
-                setupStaticTexturing(1.1F, 12L);
-            }, () -> {
-                RenderSystem.resetTextureMatrix();
-            });
-    protected static final RenderStateShard.TexturingStateShard STATIC_PARTICLE_TEXTURING = new RenderStateShard.TexturingStateShard(
-            "entity_glint_texturing", () -> {
-                setupStaticTexturing(0.1F, 12L);
-            }, () -> {
-                RenderSystem.resetTextureMatrix();
-            });
-    protected static final RenderStateShard.TexturingStateShard STATIC_ENTITY_TEXTURING = new RenderStateShard.TexturingStateShard(
-            "entity_glint_texturing", () -> {
-                setupStaticTexturing(3F, 12L);
-            }, () -> {
-                RenderSystem.resetTextureMatrix();
-            });
-
-    public static final RenderType COMBJELLY_RAINBOW_GLINT = create("cj_rainbow_glint",
-            DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(ResourceLocation
-                            .parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_rainbow.png"), true, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTransparencyState(NO_TRANSPARENCY).setTexturingState(COMB_JELLY_TEXTURING)
-                    .createCompositeState(false));
-    public static final RenderType RAINBOW_GLINT = create("rainbow_glint", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, true, true,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(ResourceLocation
-                            .parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_rainbow.png"), true, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTransparencyState(GLINT_TRANSPARENCY).setTexturingState(RAINBOW_TEXTURING)
-                    .setOverlayState(OVERLAY).createCompositeState(true));
-    public static final RenderType TRANS_GLINT = create("trans_glint", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(
-                            ResourceLocation.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_trans.png"),
-                            true, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTransparencyState(GLINT_TRANSPARENCY).setTexturingState(RAINBOW_TEXTURING)
-                    .setOverlayState(OVERLAY).createCompositeState(true));
-    public static final RenderType NONBI_GLINT = create("nonbi_glint", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(
-                            ResourceLocation.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_nonbi.png"),
-                            true, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTransparencyState(GLINT_TRANSPARENCY).setTexturingState(RAINBOW_TEXTURING)
-                    .setOverlayState(OVERLAY).createCompositeState(true));
-    public static final RenderType BI_GLINT = create("bi_glint", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(
-                            ResourceLocation.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_bi.png"),
-                            true, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTransparencyState(GLINT_TRANSPARENCY).setTexturingState(RAINBOW_TEXTURING)
-                    .setOverlayState(OVERLAY).createCompositeState(true));
-    public static final RenderType ACE_GLINT = create("ace_glint", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(
-                            ResourceLocation.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_ace.png"),
-                            true, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTransparencyState(GLINT_TRANSPARENCY).setTexturingState(RAINBOW_TEXTURING)
-                    .setOverlayState(OVERLAY).createCompositeState(true));
-    public static final RenderType BRAZIL_GLINT = create("brazil_glint", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(
-                            ResourceLocation.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_brazil.png"),
-                            true, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTransparencyState(GLINT_TRANSPARENCY).setTexturingState(RAINBOW_TEXTURING_LARGE)
-                    .setOverlayState(OVERLAY).createCompositeState(true));
-    public static final RenderType WEEZER_GLINT = create("weezer_glint", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(
-                            ResourceLocation.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_weezer.png"),
-                            false, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTransparencyState(GLINT_TRANSPARENCY).setTexturingState(WEEZER_TEXTURING)
-                    .setOverlayState(OVERLAY).createCompositeState(true));
-    public static final RenderType STATIC_PORTAL = create("static_portal", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(STATIC_TEXTURE, false, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTexturingState(STATIC_PORTAL_TEXTURING).setOverlayState(OVERLAY)
-                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY).createCompositeState(true));
-    public static final RenderType STATIC_PARTICLE = create("static_particle", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(STATIC_TEXTURE, false, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTexturingState(STATIC_PARTICLE_TEXTURING).setOverlayState(OVERLAY)
-                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY).createCompositeState(true));
-    public static final RenderType STATIC_ENTITY = create("static_entity", DefaultVertexFormat.POSITION_TEX,
-            VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(STATIC_TEXTURE, false, false))
-                    .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setDepthTestState(EQUAL_DEPTH_TEST)
-                    .setTexturingState(STATIC_ENTITY_TEXTURING).setOverlayState(OVERLAY)
-                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY).createCompositeState(true));
-    public static final RenderType VOID_WORM_PORTAL_OVERLAY = create("void_worm_portal_overlay",
-            DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS, 256, false, false,
-            RenderType.CompositeState.builder().setShaderState(RENDERTYPE_END_PORTAL_SHADER)
-                    .setDepthTestState(EQUAL_DEPTH_TEST).setCullState(NO_CULL).setTransparencyState(NO_TRANSPARENCY)
-                    .setTextureState(
-                            MultiTextureStateShard.builder().add(TheEndPortalRenderer.END_SKY_LOCATION, false, false)
-                                    .add(TheEndPortalRenderer.END_PORTAL_LOCATION, false, false).build())
-                    .createCompositeState(false));
-
-    protected static final RenderStateShard.TransparencyStateShard WORM_TRANSPARANCY = new RenderStateShard.TransparencyStateShard(
-            "translucent_transparency", () -> {
-                RenderSystem.enableBlend();
-                RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
-                        GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            }, () -> {
-                RenderSystem.disableBlend();
-                RenderSystem.defaultBlendFunc();
-            });
-
-    protected static final RenderStateShard.TransparencyStateShard MIMICUBE_TRANSPARANCY = new RenderStateShard.TransparencyStateShard(
-            "mimicube_transparency", () -> {
-                RenderSystem.enableBlend();
-                RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                        GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE,
-                        GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            }, () -> {
-                RenderSystem.disableBlend();
-                RenderSystem.defaultBlendFunc();
-            });
-
-    protected static final RenderStateShard.TransparencyStateShard GHOST_TRANSPARANCY = new RenderStateShard.TransparencyStateShard(
-            "translucent_ghost_transparency", () -> {
-                RenderSystem.enableBlend();
-                RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE,
-                        GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SourceFactor.ONE,
-                        GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            }, () -> {
-                RenderSystem.disableBlend();
-                RenderSystem.defaultBlendFunc();
-            });
-
-    public AMRenderTypes(String p_173178_, VertexFormat p_173179_, VertexFormat.Mode p_173180_, int p_173181_,
-            boolean p_173182_, boolean p_173183_, Runnable p_173184_, Runnable p_173185_) {
-        super(p_173178_, p_173179_, p_173180_, p_173181_, p_173182_, p_173183_, p_173184_, p_173185_);
-    }
-
-    public static RenderType getTransparentMimicube(ResourceLocation texture) {
-        RenderType.CompositeState lvt_1_1_ = RenderType.CompositeState.builder()
-                .setTextureState(new TextureStateShard(texture, false, false))
-                .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER)
-                .setTransparencyState(TRANSLUCENT_TRANSPARENCY).setOverlayState(OVERLAY)
-                .setOutputState(TRANSLUCENT_TARGET).setCullState(CULL).setLightmapState(LIGHTMAP)
-                .setOverlayState(OVERLAY).setWriteMaskState(RenderStateShard.COLOR_DEPTH_WRITE)
-                .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST).createCompositeState(true);
-        return create("mimicube", AM_NEW_ENTITY, VertexFormat.Mode.QUADS,
-                256, true, true, lvt_1_1_);
-    }
-
-    public static RenderType getEyesFlickering(ResourceLocation p_228652_0_, float lightLevel) {
-        RenderStateShard.TextureStateShard lvt_1_1_ = new RenderStateShard.TextureStateShard(p_228652_0_, false, false);
-        return create("eye_flickering", AM_NEW_ENTITY,
-                VertexFormat.Mode.QUADS, 256, false, true,
-                RenderType.CompositeState.builder().setTextureState(lvt_1_1_)
-                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY).setCullState(NO_CULL).setLightmapState(LIGHTMAP)
-                        .setOverlayState(OVERLAY).createCompositeState(false));
-    }
-
-    public static RenderType getFullBright(ResourceLocation p_228652_0_) {
-        RenderStateShard.TextureStateShard lvt_1_1_ = new RenderStateShard.TextureStateShard(p_228652_0_, false, false);
-        return create("full_bright", AM_NEW_ENTITY,
-                VertexFormat.Mode.QUADS, 256, false, true,
-                RenderType.CompositeState.builder().setTextureState(lvt_1_1_)
-                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY).setCullState(NO_CULL).setLightmapState(LIGHTMAP)
-                        .setOverlayState(OVERLAY).createCompositeState(false));
-    }
-
-    public static RenderType getFreddy(ResourceLocation p_228652_0_) {
-        RenderStateShard.TextureStateShard lvt_1_1_ = new RenderStateShard.TextureStateShard(p_228652_0_, false, false);
-        return create("freddy", AM_NEW_ENTITY, VertexFormat.Mode.QUADS,
-                256, false, true,
-                RenderType.CompositeState.builder().setTextureState(lvt_1_1_)
-                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY).setLightmapState(RenderStateShard.NO_LIGHTMAP)
-                        .setCullState(NO_CULL).setOverlayState(OVERLAY).createCompositeState(true));
-    }
-
-    public static RenderType getFrilledSharkTeeth(ResourceLocation p_228652_0_) {
-        RenderStateShard.TextureStateShard lvt_1_1_ = new RenderStateShard.TextureStateShard(p_228652_0_, false, false);
-        return create("sharkteeth", AM_NEW_ENTITY,
-                VertexFormat.Mode.QUADS, 256, false, true,
-                RenderType.CompositeState.builder().setTextureState(lvt_1_1_)
-                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER).setTransparencyState(NO_TRANSPARENCY)
-                        .setCullState(NO_CULL).setLightmapState(LIGHTMAP).setOverlayState(OVERLAY)
-                        .createCompositeState(false));
-    }
-
-    public static RenderType getEyesNoCull(ResourceLocation p_228652_0_) {
-        TextureStateShard lvt_1_1_ = new TextureStateShard(p_228652_0_, false, false);
-        return create("eyes_no_cull", AM_NEW_ENTITY,
-                VertexFormat.Mode.QUADS, 256, false, true,
-                RenderType.CompositeState.builder().setTextureState(lvt_1_1_)
-                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER)
-                        .setTransparencyState(ADDITIVE_TRANSPARENCY).setWriteMaskState(COLOR_WRITE)
-                        .setCullState(NO_CULL).createCompositeState(false));
-    }
-
-    public static RenderType getSpectreBones(ResourceLocation p_228652_0_) {
-        TextureStateShard lvt_1_1_ = new TextureStateShard(p_228652_0_, false, false);
-        return create("spectre_bones", AM_NEW_ENTITY,
-                VertexFormat.Mode.QUADS, 256, false, true,
-                RenderType.CompositeState.builder().setTextureState(lvt_1_1_).setShaderState(RENDERTYPE_EYES_SHADER)
-                        .setTransparencyState(GHOST_TRANSPARANCY).setDepthTestState(LEQUAL_DEPTH_TEST)
-                        .setWriteMaskState(COLOR_DEPTH_WRITE).setCullState(NO_CULL).setLightmapState(NO_LIGHTMAP)
-                        .setOverlayState(OVERLAY).createCompositeState(false));
-    }
-
-    public static RenderType getGhost(ResourceLocation p_228652_0_) {
-        TextureStateShard lvt_1_1_ = new TextureStateShard(p_228652_0_, false, false);
-        return create("ghost_am", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 262144, false, true,
-                RenderType.CompositeState.builder().setTextureState(lvt_1_1_).setShaderState(RENDERTYPE_EYES_SHADER)
-                        .setWriteMaskState(COLOR_DEPTH_WRITE).setDepthTestState(EQUAL_DEPTH_TEST)
-                        .setLightmapState(NO_LIGHTMAP).setOverlayState(OVERLAY).setTransparencyState(GHOST_TRANSPARANCY)
-                        .setCullState(RenderStateShard.NO_CULL).createCompositeState(true));
-    }
-
-    public static RenderType getEyesAlphaEnabled(ResourceLocation locationIn) {
-        RenderType.CompositeState rendertype$compositestate = RenderType.CompositeState.builder()
-                .setShaderState(RENDERTYPE_EYES_SHADER)
-                .setTextureState(new RenderStateShard.TextureStateShard(locationIn, false, false))
-                .setTransparencyState(WORM_TRANSPARANCY).setCullState(NO_CULL).setLightmapState(LIGHTMAP)
-                .setOverlayState(OVERLAY).setDepthTestState(EQUAL_DEPTH_TEST).createCompositeState(true);
-        return create("eye_alpha", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, true, false,
-                rendertype$compositestate);
-    }
-
-    public static RenderType getEyesNoFog(ResourceLocation locationIn) {
-        RenderStateShard.TextureStateShard renderstateshard$texturestateshard = new RenderStateShard.TextureStateShard(
-                locationIn, false, false);
-        return create("eyes_nofog", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 256, true, false,
-                RenderType.CompositeState.builder().setShaderState(RENDERTYPE_OUTLINE_SHADER)
-                        .setTextureState(renderstateshard$texturestateshard)
-                        .setTransparencyState(LIGHTNING_TRANSPARENCY).setWriteMaskState(COLOR_DEPTH_WRITE)
-                        .setCullState(NO_CULL).setDepthTestState(LEQUAL_DEPTH_TEST).setOverlayState(OVERLAY)
-                        .createCompositeState(true));
-    }
-
-    public static RenderType getSunbirdShine() {
-        return create("sunbird_shine", DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS, 256, true, true,
-                RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_GLINT_SHADER)
-                        .setTextureState(new RenderStateShard.TextureStateShard(
-                                ResourceLocation.parse("alexsmobs:textures/entity/sunbird_shine.png"), true, true))
-                        .setLightmapState(LIGHTMAP).setCullState(RenderStateShard.NO_CULL)
-                        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setOverlayState(OVERLAY)
-                        .setDepthTestState(LEQUAL_DEPTH_TEST).createCompositeState(true));
-    }
-
-    public static RenderType getSkulkBoom() {
-        CompositeState renderState = CompositeState.builder()
-                .setShaderState(RENDERTYPE_ENERGY_SWIRL_SHADER)
-                .setCullState(NO_CULL)
-                .setTextureState(new TextureStateShard(
-                        ResourceLocation.parse("alexsmobs:textures/particle/skulk_boom.png"), true, true))
-                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                .setLightmapState(LIGHTMAP)
-                .setOverlayState(OVERLAY)
-                .setWriteMaskState(COLOR_WRITE)
-                .setDepthTestState(LEQUAL_DEPTH_TEST)
-                .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                .createCompositeState(false);
-        return create("skulk_boom", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, true, true,
-                renderState);
-    }
-
-    public static RenderType getUnderminer(ResourceLocation texture) {
-        CompositeState renderState = CompositeState.builder()
-                .setShaderState(RENDERTYPE_ENERGY_SWIRL_SHADER)
-                .setCullState(NO_CULL)
-                .setTextureState(new TextureStateShard(texture, false, false))
-                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                .setLightmapState(LIGHTMAP)
-                .setOverlayState(OVERLAY)
-                .setWriteMaskState(COLOR_DEPTH_WRITE)
-                .setDepthTestState(LEQUAL_DEPTH_TEST)
-                .setLayeringState(NO_LAYERING)
-                .createCompositeState(false);
-        return create("underminer", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, true, true,
-                renderState);
-    }
-
-    public static RenderType getGhostPickaxe(ResourceLocation texture) {
-        CompositeState renderState = CompositeState.builder()
-                .setShaderState(RENDERTYPE_ITEM_ENTITY_TRANSLUCENT_CULL_SHADER)
-                .setCullState(NO_CULL)
-                .setOutputState(ITEM_ENTITY_TARGET)
-                .setTextureState(new TextureStateShard(texture, false, false))
-                .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
-                .setLightmapState(LIGHTMAP)
-                .setOverlayState(OVERLAY)
-                .setWriteMaskState(COLOR_DEPTH_WRITE)
-                .setDepthTestState(LEQUAL_DEPTH_TEST)
-                .setLayeringState(NO_LAYERING)
-                .createCompositeState(false);
-        return create("ghost_pickaxe", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, true, true,
-                renderState);
-    }
-
-    public static RenderType getGhostCrumbling(ResourceLocation texture) {
-        TextureStateShard lvt_1_1_ = new TextureStateShard(texture, false, false);
-        return create("ghost_crumbling_am", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 262144, false,
-                true,
-                RenderType.CompositeState.builder().setTextureState(lvt_1_1_)
-                        .setShaderState(RenderStateShard.RENDERTYPE_ENERGY_SWIRL_SHADER)
-                        .setTransparencyState(LIGHTNING_TRANSPARENCY).setCullState(NO_CULL).setLightmapState(LIGHTMAP)
-                        .setOverlayState(OVERLAY).setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                        .setDepthTestState(LEQUAL_DEPTH_TEST).setCullState(RenderStateShard.NO_CULL)
-                        .createCompositeState(true));
-    }
-
-    private static void setupRainbowTexturing(float in, long time) {
+    private static Matrix4f rainbowMatrix1(float in, long time) {
         long i = Util.getMillis() * time;
-        float f = (float) (i % 110000L) / 110000.0F;
         float f1 = (float) (i % 30000L) / 30000.0F;
-        Matrix4f matrix4f = (new Matrix4f()).translation(0, f1, 0.0F);
+        Matrix4f matrix4f = new Matrix4f().translation(0, f1, 0.0F);
         matrix4f.scale(in);
-        RenderSystem.setTextureMatrix(matrix4f);
+        return matrix4f;
     }
 
-    private static void setupRainbowTexturing2(float in, long time) {
+    private static Matrix4f rainbowMatrix2(float in, long time) {
         long i = Util.getMillis() * time;
-        float f = (float) (i % 110000L) / 110000.0F;
         float f1 = (float) (i % 30000L) / 30000.0F;
         float f2 = (float) Math.sin(i / 30000F);
-        Matrix4f matrix4f = (new Matrix4f()).translation(f1, f2, 0.0F);
+        Matrix4f matrix4f = new Matrix4f().translation(f1, f2, 0.0F);
         matrix4f.scale(in);
-        RenderSystem.setTextureMatrix(matrix4f);
+        return matrix4f;
     }
 
-    private static void setupStaticTexturing(float in, long time) {
+    private static Matrix4f staticMatrix(float in, long time) {
         long i = Util.getMillis() * time;
-        float f = (float) (i % 110000L) / 110000.0F;
         float f1 = (float) (i % 30000L) / 30000.0F;
         float f2 = (float) Math.floor((i % 3000L) / 3000.0F * 4.0F);
         float f3 = (float) Math.sin(i / 30000F) * 0.05F;
-        Matrix4f matrix4f = (new Matrix4f()).translation(f1, f2 * 0.25F + f3, 0.0F);
+        Matrix4f matrix4f = new Matrix4f().translation(f1, f2 * 0.25F + f3, 0.0F);
         matrix4f.scale(in * 1.5F, in * 0.25F, in);
-        RenderSystem.setTextureMatrix(matrix4f);
+        return matrix4f;
+    }
+
+    private static final TextureTransform RAINBOW_TEXTURING = new TextureTransform("entity_glint_texturing", () -> rainbowMatrix1(1.2F, 4L));
+    private static final TextureTransform COMB_JELLY_TEXTURING = new TextureTransform("entity_glint_texturing", () -> rainbowMatrix1(2F, 16L));
+    private static final TextureTransform RAINBOW_TEXTURING_LARGE = new TextureTransform("entity_glint_texturing", () -> rainbowMatrix2(5F, 14L));
+    private static final TextureTransform WEEZER_TEXTURING = new TextureTransform("entity_glint_texturing", () -> rainbowMatrix2(7F, 16L));
+    private static final TextureTransform STATIC_PORTAL_TEXTURING = new TextureTransform("entity_glint_texturing", () -> staticMatrix(1.1F, 12L));
+    private static final TextureTransform STATIC_PARTICLE_TEXTURING = new TextureTransform("entity_glint_texturing", () -> staticMatrix(0.1F, 12L));
+    private static final TextureTransform STATIC_ENTITY_TEXTURING = new TextureTransform("entity_glint_texturing", () -> staticMatrix(3F, 12L));
+
+    /**
+     * Entity overlay with a scrolling texture matrix. Vanilla {@link RenderPipelines#GLINT} is item-enchantment
+     * geometry ({@code POSITION_TEX}, additive glint blend) and turns living models into a solid white silhouette.
+     * Vanilla {@link RenderPipelines#ENERGY_SWIRL} is the same shader path but additive, which also blows out skin quads.
+     */
+    public static final RenderPipeline UNDERMINER_PIPELINE = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(Identifier.parse("alexsmobs:pipeline/underminer"))
+            .withVertexShader("core/entity")
+            .withFragmentShader("core/entity")
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withShaderDefine("EMISSIVE")
+            .withShaderDefine("NO_OVERLAY")
+            .withShaderDefine("NO_CARDINAL_LIGHTING")
+            .withShaderDefine("APPLY_TEXTURE_MATRIX")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withCull(false)
+            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withDepthStencilState(DepthStencilState.DEFAULT)
+            .build();
+
+    /**
+     * Scrolling rainbow overlay on living models. Vanilla {@link RenderPipelines#GLINT} is item geometry
+     * ({@code POSITION_TEX}) and cannot draw entity meshes. {@link RenderPipelines#BREEZE_WIND} is translucent
+     * and replaces the skin with an opaque rainbow. This matches original Alex's Mobs: entity shader +
+     * {@link BlendFunction#GLINT} + equal depth so the skin stays and the rainbow tints it.
+     */
+    public static final RenderPipeline RAINBOW_OVERLAY_PIPELINE = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+            .withLocation(Identifier.parse("alexsmobs:pipeline/rainbow_overlay"))
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withShaderDefine("APPLY_TEXTURE_MATRIX")
+            .withShaderDefine("NO_OVERLAY")
+            .withShaderDefine("NO_CARDINAL_LIGHTING")
+            .withColorTargetState(new ColorTargetState(BlendFunction.GLINT))
+            .withCull(false)
+            .withDepthStencilState(new DepthStencilState(CompareOp.EQUAL, false))
+            .build();
+
+    private static RenderType glintType(String name, Identifier texture, TextureTransform transform) {
+        RenderSetup setup = RenderSetup.builder(RAINBOW_OVERLAY_PIPELINE)
+                .withTexture("Sampler0", texture)
+                .useLightmap()
+                .setTextureTransform(transform)
+                .sortOnUpload()
+                .createRenderSetup();
+        return RenderType.create(name, setup);
+    }
+
+    public static final RenderType COMBJELLY_RAINBOW_GLINT = glintType(
+            "cj_rainbow_glint",
+            Identifier.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_rainbow.png"),
+            COMB_JELLY_TEXTURING);
+
+    public static final RenderType RAINBOW_GLINT = glintType("rainbow_glint", Identifier.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_rainbow.png"), RAINBOW_TEXTURING);
+    public static final RenderType TRANS_GLINT = glintType("trans_glint", Identifier.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_trans.png"), RAINBOW_TEXTURING);
+    public static final RenderType NONBI_GLINT = glintType("nonbi_glint", Identifier.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_nonbi.png"), RAINBOW_TEXTURING);
+    public static final RenderType BI_GLINT = glintType("bi_glint", Identifier.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_bi.png"), RAINBOW_TEXTURING);
+    public static final RenderType ACE_GLINT = glintType("ace_glint", Identifier.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_ace.png"), RAINBOW_TEXTURING);
+    public static final RenderType BRAZIL_GLINT = glintType("brazil_glint", Identifier.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_brazil.png"), RAINBOW_TEXTURING_LARGE);
+    public static final RenderType WEEZER_GLINT = glintType("weezer_glint", Identifier.parse("alexsmobs:textures/entity/rainbow_jelly_overlays/glint_weezer.png"), WEEZER_TEXTURING);
+
+    public static final RenderType STATIC_PORTAL = glintType("static_portal", STATIC_TEXTURE, STATIC_PORTAL_TEXTURING);
+    public static final RenderType STATIC_PARTICLE = glintType("static_particle", STATIC_TEXTURE, STATIC_PARTICLE_TEXTURING);
+    public static final RenderType STATIC_ENTITY = glintType("static_entity", STATIC_TEXTURE, STATIC_ENTITY_TEXTURING);
+
+    /** Same layered end portal as vanilla {@link RenderTypes#endPortal()}. */
+    public static final RenderType VOID_WORM_PORTAL_OVERLAY = RenderTypes.endPortal();
+
+    private static final RenderPipeline EYES_SHADER = RenderPipelines.ENTITY_TRANSLUCENT_EMISSIVE;
+
+    private static final TextureTransform WORM_TRANSPARENCY = new TextureTransform("worm_translucent", () -> new Matrix4f());
+
+    protected static final TextureTransform MIMICUBE_TRANSPARENCY = new TextureTransform("mimicube_transparency", () -> new Matrix4f());
+
+    private static final TextureTransform GHOST_TRANSPARENCY = new TextureTransform("ghost_transparency", () -> new Matrix4f());
+
+    /**
+     * 26.1 {@link net.minecraft.client.renderer.RenderPipelines#ENTITY_CUTOUT} already uses {@code withCull(false)};
+     * this matches {@link RenderTypes#entityCutout(Identifier)} for texture-backed entity geometry.
+     */
+    public static RenderType entityCutoutNoCull(Identifier texture) {
+        return RenderTypes.entityCutout(texture);
+    }
+
+    public static RenderType entityTranslucent(Identifier texture) {
+        return RenderTypes.entityTranslucent(texture);
+    }
+
+    public static RenderType getTransparentMimicube(Identifier texture) {
+        return RenderTypes.entityTranslucent(texture);
+    }
+
+    public static RenderType getEyesFlickering(Identifier texture, float lightLevel) {
+        return RenderTypes.entityTranslucentEmissive(texture);
+    }
+
+    public static RenderType getFullBright(Identifier texture) {
+        return RenderTypes.entityTranslucentEmissive(texture);
+    }
+
+    public static RenderType getFreddy(Identifier texture) {
+        RenderSetup setup = RenderSetup.builder(RenderPipelines.ENTITY_TRANSLUCENT)
+                .withTexture("Sampler0", texture)
+                .useOverlay()
+                .createRenderSetup();
+        return RenderType.create("freddy", setup);
+    }
+
+    public static RenderType getFrilledSharkTeeth(Identifier texture) {
+        return RenderTypes.entityCutout(texture);
+    }
+
+    public static RenderType getEyesNoCull(Identifier texture) {
+        return RenderTypes.eyes(texture);
+    }
+
+    public static RenderType getSpectreBones(Identifier texture) {
+        RenderSetup setup = RenderSetup.builder(EYES_SHADER)
+                .withTexture("Sampler0", texture)
+                .useOverlay()
+                .setTextureTransform(GHOST_TRANSPARENCY)
+                .createRenderSetup();
+        return RenderType.create("spectre_bones", setup);
+    }
+
+    public static RenderType getGhost(Identifier texture) {
+        RenderSetup setup = RenderSetup.builder(EYES_SHADER)
+                .withTexture("Sampler0", texture)
+                .useOverlay()
+                .setTextureTransform(GHOST_TRANSPARENCY)
+                .createRenderSetup();
+        return RenderType.create("ghost_am", setup);
+    }
+
+    public static RenderType getEyesAlphaEnabled(Identifier locationIn) {
+        RenderSetup setup = RenderSetup.builder(EYES_SHADER)
+                .withTexture("Sampler0", locationIn)
+                .useLightmap()
+                .useOverlay()
+                .setTextureTransform(WORM_TRANSPARENCY)
+                .createRenderSetup();
+        return RenderType.create("eye_alpha", setup);
+    }
+
+    /** Glowing eyes / beams visible through fog; matches vanilla {@link RenderTypes#eyes(Identifier)}. */
+    public static RenderType getEyesNoFog(Identifier locationIn) {
+        return RenderTypes.eyes(locationIn);
+    }
+
+    public static RenderType getSunbirdShine() {
+        return glintType("sunbird_shine", Identifier.parse("alexsmobs:textures/entity/sunbird_shine.png"), TextureTransform.GLINT_TEXTURING);
+    }
+
+    public static final Identifier SKULK_BOOM_TEXTURE = Identifier.parse("alexsmobs:textures/particle/skulk_boom.png");
+
+    /**
+     * Energy-swirl entity shader with translucent blend (original shockwave), not vanilla additive {@code energySwirl}.
+     */
+    public static final RenderPipeline SKULK_BOOM_PIPELINE = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(Identifier.parse("alexsmobs:pipeline/skulk_boom"))
+            .withVertexShader("core/entity")
+            .withFragmentShader("core/entity")
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withShaderDefine("EMISSIVE")
+            .withShaderDefine("NO_OVERLAY")
+            .withShaderDefine("NO_CARDINAL_LIGHTING")
+            .withShaderDefine("APPLY_TEXTURE_MATRIX")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withCull(false)
+            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withDepthStencilState(DepthStencilState.DEFAULT)
+            .build();
+
+    private static final RenderType SKULK_BOOM_TYPE = RenderType.create(
+            "skulk_boom",
+            RenderSetup.builder(SKULK_BOOM_PIPELINE)
+                    .withTexture("Sampler0", SKULK_BOOM_TEXTURE)
+                    .setTextureTransform(new TextureTransform.OffsetTextureTransform(0.0F, 0.0F))
+                    .useLightmap()
+                    .useOverlay()
+                    .sortOnUpload()
+                    .createRenderSetup()
+    );
+
+    public static RenderType getSkulkBoom() {
+        return SKULK_BOOM_TYPE;
+    }
+
+    private static final Function<Identifier, RenderType> UNDERMINER_TYPE = Util.memoize(
+            texture -> {
+                RenderSetup state = RenderSetup.builder(UNDERMINER_PIPELINE)
+                        .withTexture("Sampler0", texture)
+                        .setTextureTransform(new TextureTransform.OffsetTextureTransform(0.0F, 0.0F))
+                        .useLightmap()
+                        .useOverlay()
+                        .sortOnUpload()
+                        .createRenderSetup();
+                return RenderType.create("underminer", state);
+            });
+
+    public static RenderType getUnderminer(Identifier texture) {
+        return UNDERMINER_TYPE.apply(texture);
+    }
+
+    /**
+     * Same visual pipeline as 1.21.1 {@code getGhostPickaxe}: item-entity translucent entity shader, lightning blend,
+     * no cull, item-entity output target (see {@link RenderTypes} {@code ENTITY_TRANSLUCENT_CULL_ITEM_TARGET} but with
+     * {@link RenderTypes#entityTranslucentCull} ({@link RenderPipelines#ENTITY_TRANSLUCENT_CULL}) but with
+     * {@link BlendFunction#LIGHTNING} and no cull. {@link BindGroupLayouts#SAMPLER1} matches vanilla translucent-cull
+     * item-entity layout without duplicating {@code Sampler0} from {@link RenderPipelines#ENTITY_SNIPPET}.
+     */
+    public static final RenderPipeline GHOST_PICKAXE_PIPELINE = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+            .withLocation(Identifier.parse("alexsmobs:pipeline/ghost_pickaxe"))
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+            .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
+            .withCull(false)
+            .build();
+
+    private static final Function<Identifier, RenderType> GHOST_PICKAXE_TYPE = Util.memoize(
+            texture -> {
+                RenderSetup state = RenderSetup.builder(GHOST_PICKAXE_PIPELINE)
+                        .withTexture("Sampler0", texture)
+                        .useLightmap()
+                        .useOverlay()
+                        .affectsCrumbling()
+                        .sortOnUpload()
+                        .setOutline(RenderSetup.OutlineProperty.AFFECTS_OUTLINE)
+                        .createRenderSetup();
+                return RenderType.create("ghost_pickaxe", state);
+            });
+
+    public static RenderType getGhostPickaxe(Identifier texture) {
+        return GHOST_PICKAXE_TYPE.apply(texture);
+    }
+
+    public static RenderType getGhostCrumbling(Identifier texture) {
+        return RenderTypes.crumbling(texture);
     }
 
     public static RenderType getFarseerBeam() {
-        CompositeState renderState = CompositeState.builder()
-                .setShaderState(RENDERTYPE_ENERGY_SWIRL_SHADER)
-                .setCullState(CULL)
-                .setTextureState(new TextureStateShard(STATIC_TEXTURE, false, false))
-                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                .setLightmapState(LIGHTMAP)
-                .setOverlayState(OVERLAY)
-                .setWriteMaskState(COLOR_WRITE)
-                .setDepthTestState(LEQUAL_DEPTH_TEST)
-                .setLayeringState(VIEW_OFFSET_Z_LAYERING)
-                .createCompositeState(false);
-        return create("farseer_beam", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, true, true,
-                renderState);
+        RenderSetup setup = RenderSetup.builder(RenderPipelines.ENERGY_SWIRL)
+                .withTexture("Sampler0", STATIC_TEXTURE)
+                .useLightmap()
+                .useOverlay()
+                .setLayeringTransform(net.minecraft.client.renderer.rendertype.LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+                .createRenderSetup();
+        return RenderType.create("farseer_beam", setup);
+    }
+
+    public static class BufferSource {
+        private final StagedVertexBuffer stagedVertexBuffer;
+        private final Map<RenderType, StagedVertexBuffer.Draw> draws = new HashMap<>();
+
+        public BufferSource(StagedVertexBuffer stagedVertexBuffer) {
+            this.stagedVertexBuffer = stagedVertexBuffer;
+        }
+
+        public VertexConsumer getBuffer(RenderType renderType) {
+            StagedVertexBuffer.Draw draw = draws.computeIfAbsent(renderType, rt -> {
+                VertexSorting sorting = rt.sortOnUpload() ? VertexSorting.byDistance(0.0F, 0.0F, 0.0F) : null;
+                return stagedVertexBuffer.appendDraw(rt.format(), rt.primitiveTopology(), sorting);
+            });
+            return stagedVertexBuffer.getVertexBuilder(draw);
+        }
+
+        public void endBatch(com.mojang.renderpearl.api.commands.RenderPass renderPass) {
+            if (draws.isEmpty()) {
+                return;
+            }
+            stagedVertexBuffer.upload();
+            for (Map.Entry<RenderType, StagedVertexBuffer.Draw> entry : draws.entrySet()) {
+                StagedVertexBuffer.ExecuteInfo info = stagedVertexBuffer.getExecuteInfo(entry.getValue());
+                if (info != null) {
+                    entry.getKey().prepare().drawFromBuffer(info, renderPass);
+                }
+            }
+            stagedVertexBuffer.endDraw();
+            draws.clear();
+        }
+    }
+
+    private static final class MergedVertexConsumer implements VertexConsumer {
+        private final VertexConsumer first;
+        private final VertexConsumer second;
+
+        private MergedVertexConsumer(VertexConsumer first, VertexConsumer second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            this.first.addVertex(x, y, z);
+            this.second.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            this.first.setColor(r, g, b, a);
+            this.second.setColor(r, g, b, a);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int color) {
+            this.first.setColor(color);
+            this.second.setColor(color);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            this.first.setUv(u, v);
+            this.second.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            this.first.setUv1(u, v);
+            this.second.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            this.first.setUv2(u, v);
+            this.second.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            this.first.setUv3(u, v);
+            this.second.setUv3(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            this.first.setNormal(x, y, z);
+            this.second.setNormal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setLineWidth(float width) {
+            this.first.setLineWidth(width);
+            this.second.setLineWidth(width);
+            return this;
+        }
     }
 
     public static VertexConsumer createMergedVertexConsumer(VertexConsumer consumer1, VertexConsumer consumer2) {
         VertexConsumer vertexConsumer = consumer2;
         if (!encounteredMultiConsumerError) {
             try {
-                vertexConsumer = VertexMultiConsumer.create(consumer1, consumer2);
+                vertexConsumer = new MergedVertexConsumer(consumer1, consumer2);
             } catch (Exception e) {
-                AlexsMobs.LOGGER.warn(
-                        "Encountered issue mixing two render types together. Likely an issue with Optifine or other rendering mod. This warning will only display once.");
+                AlexsMobs.LOGGER.warn("Encountered issue mixing two render types together. Likely an issue with Optifine or other rendering mod. This warning will only display once.");
                 encounteredMultiConsumerError = true;
             }
         }
         return vertexConsumer;
+    }
+
+    /** Replaces removed {@code ItemRenderer#getFoilBuffer} for entity cutouts (e.g. kangaroo armor). */
+    public static VertexConsumer entityFoilBuffer(BufferSource buffer, RenderType base, boolean foil) {
+        if (!foil) {
+            return buffer.getBuffer(base);
+        }
+        return createMergedVertexConsumer(buffer.getBuffer(base), buffer.getBuffer(RenderTypes.entitySolidGlint(net.minecraft.client.renderer.feature.ItemFeatureRenderer.ENCHANTED_GLINT_ITEM)));
+    }
+
+    /** Replaces removed {@code ItemRenderer#getArmorFoilBuffer} for armor cutouts. */
+    public static VertexConsumer armorFoilBuffer(BufferSource buffer, RenderType base, boolean foil) {
+        if (!foil) {
+            return buffer.getBuffer(base);
+        }
+        return createMergedVertexConsumer(buffer.getBuffer(base), buffer.getBuffer(RenderTypes.trimmedArmorGlint()));
     }
 }

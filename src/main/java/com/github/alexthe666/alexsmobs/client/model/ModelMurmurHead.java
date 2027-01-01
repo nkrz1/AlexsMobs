@@ -8,7 +8,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 
-public class ModelMurmurHead extends AdvancedEntityModel<EntityMurmurHead> {
+public class ModelMurmurHead extends AlexAdvancedEntityModel<EntityMurmurHead> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox head;
     private final AdvancedModelBox backHair;
@@ -76,7 +76,7 @@ public class ModelMurmurHead extends AdvancedEntityModel<EntityMurmurHead> {
             double d0 = Mth.lerp((double)partialTicks, entity.prevXHair, entity.xHair) - Mth.lerp((double)partialTicks, entity.xo, entity.getX());
             double d1 = Mth.lerp((double)partialTicks, entity.prevYHair, entity.yHair) - Mth.lerp((double)partialTicks, entity.yo, entity.getY());
             double d2 = Mth.lerp((double)partialTicks, entity.prevZHair, entity.zHair) - Mth.lerp((double)partialTicks, entity.zo, entity.getZ());
-            float f = entity.yBodyRotO + (entity.yBodyRot - entity.yBodyRotO);
+            float f = Mth.rotLerp(partialTicks, entity.yBodyRotO, entity.yBodyRot);
             double d3 = (double)Mth.sin(f * Mth.DEG_TO_RAD);
             double d4 = (double)(-Mth.cos(f * Mth.DEG_TO_RAD));
             float f1 = (float)d1 * 10.0F;
@@ -88,7 +88,7 @@ public class ModelMurmurHead extends AdvancedEntityModel<EntityMurmurHead> {
             if (f2 < 0.0F) {
                 f2 = 0.0F;
             }
-            f1 += Mth.sin(Mth.lerp(partialTicks, entity.walkDistO, entity.walkDist) * 6.0F) * 32.0F * 1F;
+            f1 += Mth.sin(entity.walkAnimation.position(partialTicks) * 6.0F) * 32.0F * 1F;
             float hairX = Maths.rad(6.0F + f2 / 2.0F + f1 - 180);
             float hairY = Maths.rad(f3 / 2.0F);
             float hairZ = Maths.rad(180.0F - f3 / 2.0F);

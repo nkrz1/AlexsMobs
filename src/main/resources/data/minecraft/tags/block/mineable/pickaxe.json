@@ -1,13 +1,12 @@
 {
   "replace": false,
   "values": [
-    "alexsmobs:hummingbird_feeder",
-    "alexsmobs:gustmaker",
     "alexsmobs:straddlite_block",
-    "alexsmobs:capsid",
     "alexsmobs:void_worm_beak",
-    "alexsmobs:rainbow_glass",
+    "alexsmobs:void_worm_effigy",
     "alexsmobs:transmutation_table",
-    "alexsmobs:crystalized_banana_slug_mucus"
+    "alexsmobs:rainbow_glass",
+    "alexsmobs:crystalized_banana_slug_mucus",
+    "alexsmobs:gustmaker"
   ]
 }

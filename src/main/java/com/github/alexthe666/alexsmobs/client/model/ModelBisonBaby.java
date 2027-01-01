@@ -10,7 +10,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 
-public class ModelBisonBaby extends AdvancedEntityModel<EntityBison> {
+public class ModelBisonBaby extends AlexAdvancedEntityModel<EntityBison> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox torso;

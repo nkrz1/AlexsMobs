@@ -1,6 +1,9 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel;
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel.CitadelLivingRenderState;
 import com.github.alexthe666.alexsmobs.client.model.ModelMungus;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
 import com.github.alexthe666.alexsmobs.entity.EntityMungus;
 import com.github.alexthe666.alexsmobs.entity.util.Maths;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -8,98 +11,131 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockModelRenderState;
+import net.minecraft.client.renderer.block.model.BlockDisplayContext;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
-
-public class RenderMungus extends MobRenderer<EntityMungus, ModelMungus> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/mungus.png");
-    private static final ResourceLocation BEAM_TEXTURE = ResourceLocation
-            .parse("alexsmobs:textures/entity/mungus_beam.png");
-    private static final ResourceLocation TEXTURE_BEAM_OVERLAY = ResourceLocation
-            .parse("alexsmobs:textures/entity/mungus_beam_overlay.png");
-    private static final ResourceLocation TEXTURE_SACK_OVERLAY = ResourceLocation
-            .parse("alexsmobs:textures/entity/mungus_sack.png");
-    private static final ResourceLocation TEXTURE_SHOES = ResourceLocation
-            .parse("alexsmobs:textures/entity/mungus_shoes.png");
+import org.joml.Matrix3f;
+public class RenderMungus extends MobRenderer<EntityMungus, CitadelLivingRenderState, CitadelEntityModelBridge<EntityMungus>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/mungus.png");
+    private static final Identifier BEAM_TEXTURE = Identifier.parse("alexsmobs:textures/entity/mungus_beam.png");
+    private static final Identifier TEXTURE_BEAM_OVERLAY = Identifier.parse("alexsmobs:textures/entity/mungus_beam_overlay.png");
+    private static final Identifier TEXTURE_SACK_OVERLAY = Identifier.parse("alexsmobs:textures/entity/mungus_sack.png");
+    private static final Identifier TEXTURE_SHOES = Identifier.parse("alexsmobs:textures/entity/mungus_shoes.png");
     private static final RenderType beamType = AMRenderTypes.getEyesNoFog(BEAM_TEXTURE);
 
+    private final ModelMungus mungusModel;
+    private final BlockDisplayContext blockDisplayContext = BlockDisplayContext.create();
+
     public RenderMungus(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelMungus(0), 0.5F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelMungus(0)), 0.5F);
+        this.mungusModel = (ModelMungus) this.model.citadel();
         this.addLayer(new MungusSackLayer(this));
         this.addLayer(new MungusMushroomLayer(this));
     }
 
-    protected boolean isShaking(EntityMungus mungus) {
-        return mungus.isReverting();
+    @Override
+    public CitadelLivingRenderState createRenderState() {
+        return new CitadelLivingRenderState();
     }
 
-    private static void vertex(VertexConsumer p_229108_0_, Matrix4f p_229108_1_, Matrix3f p_229108_2_,
-            float p_229108_3_, float p_229108_4_, float p_229108_5_, int p_229108_6_, int p_229108_7_, int p_229108_8_,
-            float p_229108_9_, float p_229108_10_) {
-        org.joml.Vector4f pos = new org.joml.Vector4f(p_229108_3_, p_229108_4_, p_229108_5_, 1.0F);
-        pos.mul(p_229108_1_);
-        // POSITION_TEX_COLOR format: position -> tex -> color
-        p_229108_0_.addVertex(pos.x, pos.y, pos.z)
-                .setUv(p_229108_9_, p_229108_10_)
-                .setColor(p_229108_6_, p_229108_7_, p_229108_8_, 255);
+    @Override
+    public void extractRenderState(EntityMungus entity, CitadelLivingRenderState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.citadelEntity = entity;
     }
 
-    protected void setupRotations(EntityMungus entityLiving, PoseStack matrixStackIn, float ageInTicks,
-            float rotationYaw, float partialTicks, float tickDelta) {
-        if (entityLiving.deathTime > 0) {
-            matrixStackIn.mulPose(Axis.YP.rotationDegrees(180.0F - rotationYaw));
-            float f = ((float) entityLiving.deathTime + partialTicks - 1.0F) / 20.0F * 1.6F;
+    @Override
+    protected boolean isShaking(CitadelLivingRenderState state) {
+        EntityMungus mungus = state.citadelEntity instanceof EntityMungus m ? m : null;
+        return mungus != null && mungus.isReverting();
+    }
+
+    private static void vertex(VertexConsumer consumer,
+                           Matrix4f poseMatrix,
+                           PoseStack.Pose pose,
+                           float x, float y, float z,
+                           int r, int g, int b,
+                           float u, float v) {
+
+        consumer.addVertex(poseMatrix, x, y, z)
+            .setColor(r, g, b, 255)
+            .setUv(u, v)
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(LightCoordsUtil.FULL_BRIGHT)
+            .setNormal(pose, 0.0F, 1.0F, 0.0F);
+    }
+
+    @Override
+    protected void setupRotations(CitadelLivingRenderState state, PoseStack matrixStackIn, float rotationYaw, float scaleFactor) {
+        EntityMungus entityLiving = state.citadelEntity instanceof EntityMungus m ? m : null;
+        if (entityLiving == null) {
+            return;
+        }
+        float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        if (state.deathTime > 0) {
+            matrixStackIn.rotate(Axis.YP.rotationDegrees(180.0F - rotationYaw));
+            float f = ((float) state.deathTime + partialTicks - 1.0F) / 20.0F * 1.6F;
             f = Mth.sqrt(f);
             if (f > 1.0F) {
                 f = 1.0F;
             }
-            matrixStackIn.mulPose(Axis.XP.rotationDegrees(f * -90));
+            matrixStackIn.rotate(Axis.XP.rotationDegrees(f * -90));
         } else {
-            super.setupRotations(entityLiving, matrixStackIn, ageInTicks, rotationYaw, partialTicks, tickDelta);
+            super.setupRotations(state, matrixStackIn, rotationYaw, scaleFactor);
         }
     }
 
-    protected float getFlipDegrees(EntityMungus p_77037_1_) {
+    @Override
+    protected float getFlipDegrees() {
         return 0F;
     }
 
-    protected void scale(EntityMungus entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    protected void scale(CitadelLivingRenderState state, PoseStack matrixStackIn) {
+        EntityMungus entitylivingbaseIn = state.citadelEntity instanceof EntityMungus m ? m : null;
+        if (entitylivingbaseIn == null) {
+            return;
+        }
+        this.mungusModel.young = entitylivingbaseIn.isBaby();
         String s = ChatFormatting.stripFormatting(entitylivingbaseIn.getName().getString());
         if (s != null && s.toLowerCase().contains("drip")) {
             matrixStackIn.translate(0F, entitylivingbaseIn.isBaby() ? -0.075F : -0.15F, 0F);
         }
     }
 
-    public boolean shouldRender(EntityMungus livingEntityIn, Frustum camera, double camX, double camY, double camZ) {
-        if (super.shouldRender(livingEntityIn, camera, camX, camY, camZ)) {
+    @Override
+    public boolean shouldRender(EntityMungus mungus, Frustum frustum, double camX, double camY, double camZ, float partialTicks) {
+        if (super.shouldRender(mungus, frustum, camX, camY, camZ, partialTicks)) {
             return true;
         } else {
-            if (livingEntityIn.getBeamTarget() != null) {
-                BlockPos pos = livingEntityIn.getBeamTarget();
+            if (mungus.getBeamTarget() != null) {
+                BlockPos pos = mungus.getBeamTarget();
                 if (pos != null) {
                     Vec3 vector3d = Vec3.atLowerCornerOf(pos);
                     Vec3 vector3dCorner = Vec3.atLowerCornerOf(pos).add(1, 1, 1);
-                    Vec3 vector3d1 = this.getPosition(livingEntityIn, livingEntityIn.getEyeHeight(), 1.0F);
-                    return camera.isVisible(
-                            new AABB(vector3d1.x, vector3d1.y, vector3d1.z, vector3d.x, vector3d.y, vector3d.z))
-                            || camera.isVisible(new AABB(vector3d1.x, vector3d1.y, vector3d1.z, vector3dCorner.x,
-                                    vector3dCorner.y, vector3dCorner.z));
+                    Vec3 vector3d1 = this.getPosition(mungus, mungus.getEyeHeight(), 1.0F);
+                    return frustum.isVisible(new AABB(vector3d1.x, vector3d1.y, vector3d1.z, vector3d.x, vector3d.y, vector3d.z))
+                            || frustum.isVisible(new AABB(vector3d1.x, vector3d1.y, vector3d1.z, vector3dCorner.x, vector3dCorner.y, vector3dCorner.z));
                 }
             }
 
@@ -114,20 +150,61 @@ public class RenderMungus extends MobRenderer<EntityMungus, ModelMungus> {
         return new Vec3(d0, d1, d2);
     }
 
-    public void render(EntityMungus entityIn, float entityYaw, float partialTicks, PoseStack matrixStackIn,
-            MultiBufferSource bufferIn, int packedLightIn) {
-        super.render(entityIn, entityYaw, partialTicks, matrixStackIn, bufferIn, packedLightIn);
-        BlockPos target = entityIn.getBeamTarget();
-        if (target != null) {
-            float f = 1.0F;
+    @Override
+    public Identifier getTextureLocation(CitadelLivingRenderState state) {
+        return TEXTURE;
+    }
+
+    @Override
+    public void submit(CitadelLivingRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState cameraState) {
+        EntityMungus entityIn = state.citadelEntity instanceof EntityMungus m ? m : null;
+        float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+
+        poseStack.pushPose();
+        if (state.hasPose(Pose.SLEEPING) && state.bedOrientation != null) {
+            float f = state.eyeHeight - 0.1F;
+            net.minecraft.core.Direction direction = state.bedOrientation;
+            poseStack.translate(-direction.getStepX() * f, 0.0F, -direction.getStepZ() * f);
+        }
+        float scaleFactor = state.scale;
+        poseStack.scale(scaleFactor, scaleFactor, scaleFactor);
+        this.setupRotations(state, poseStack, state.bodyRot, scaleFactor);
+        poseStack.scale(-1.0F, -1.0F, 1.0F);
+        this.scale(state, poseStack);
+        poseStack.translate(0.0F, -1.501F, 0.0F);
+        boolean bodyVisible = this.isBodyVisible(state);
+        boolean translucentLayer = !bodyVisible && !state.isInvisibleToPlayer;
+        RenderType renderType = this.getRenderType(state, bodyVisible, translucentLayer, state.appearsGlowing());
+        if (renderType != null) {
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, this.getWhiteOverlayProgress(state));
+            int tint = translucentLayer ? 654311423 : -1;
+            tint = net.minecraft.util.ARGB.multiply(tint, this.getModelTint(state));
+            this.model.setupAnim(state);
+            int finalTint = tint;
+            int finalOverlay = overlay;
+            PoseStack citadelPoseStack = new PoseStack();
+            collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) ->
+                AlexAdvancedEntityModel.withCitadelSubmitPose(pose, citadelPoseStack, scratch -> this.mungusModel.renderToBuffer(scratch, consumer, state.lightCoords, finalOverlay, finalTint))
+            );
+        }
+        if (this.shouldRenderLayers(state) && !this.layers.isEmpty()) {
+            this.model.setupAnim(state);
+            for (RenderLayer<CitadelLivingRenderState, CitadelEntityModelBridge<EntityMungus>> layer : this.layers) {
+                layer.submit(poseStack, collector, state.lightCoords, state, state.yRot, state.xRot);
+            }
+        }
+        poseStack.popPose();
+
+        if (entityIn != null && entityIn.getBeamTarget() != null) {
+            BlockPos target = entityIn.getBeamTarget();
             float f1 = (float) entityIn.level().getGameTime() + partialTicks;
             float f2 = -1.0F * (f1 * 0.15F % 1.0F);
             float f3 = 1.13F;
             if (entityIn.isBaby()) {
                 f3 = 0.555F;
             }
-            matrixStackIn.pushPose();
-            matrixStackIn.translate(0.0D, f3, 0.0D);
+            poseStack.pushPose();
+            poseStack.translate(0.0D, f3, 0.0D);
             Vec3 vector3d = Vec3.upFromBottomCenterOf(target, 0.15F);
             Vec3 vector3d1 = this.getPosition(entityIn, f3, partialTicks);
             Vec3 vector3d2 = vector3d.subtract(vector3d1);
@@ -135,9 +212,8 @@ public class RenderMungus extends MobRenderer<EntityMungus, ModelMungus> {
             vector3d2 = vector3d2.normalize();
             float f5 = (float) Math.acos(vector3d2.y);
             float f6 = (float) Math.atan2(vector3d2.z, vector3d2.x);
-            matrixStackIn.mulPose(Axis.YP.rotationDegrees(((Mth.PI / 2F) - f6) * Mth.RAD_TO_DEG));
-            matrixStackIn.mulPose(Axis.XP.rotationDegrees(f5 * Mth.RAD_TO_DEG));
-            int i = 1;
+            poseStack.rotate(Axis.YP.rotationDegrees(((Mth.PI / 2F) - f6) * Mth.RAD_TO_DEG));
+            poseStack.rotate(Axis.XP.rotationDegrees(f5 * Mth.RAD_TO_DEG));
             float f7 = f1 * 0.05F * 1.5F;
             float f8 = 1F;
             int j = (int) (f8 * 255.0F);
@@ -161,88 +237,124 @@ public class RenderMungus extends MobRenderer<EntityMungus, ModelMungus> {
             float f24 = Mth.sin(0 + (Mth.PI / 2F)) * 0.4F;
             float f25 = Mth.cos(0 + (Mth.PI * 1.5F)) * 0.4F;
             float f26 = Mth.sin(0 + (Mth.PI * 1.5F)) * 0.4F;
-            float f27 = 0.0F;
-            float f28 = 0.4999F;
             float f29 = -1.0F + f2;
             float f30 = f4 * 0.5F + f29;
-            VertexConsumer ivertexbuilder = bufferIn.getBuffer(beamType);
-            PoseStack.Pose matrixstack$entry = matrixStackIn.last();
+            PoseStack.Pose matrixstack$entry = poseStack.last();
             Matrix4f matrix4f = matrixstack$entry.pose();
-            Matrix3f matrix3f = matrixstack$entry.normal();
-            vertex(ivertexbuilder, matrix4f, matrix3f, f19, f4, f20, j, k, l, 0.4999F, f30);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f19, 0.0F, f20, j, k, l, 0.4999F, f29);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f21, 0.0F, f22, j, k, l, 0.0F, f29);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f21, f4, f22, j, k, l, 0.0F, f30);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f23, f4, f24, j, k, l, 0.4999F, f30);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f23, 0.0F, f24, j, k, l, 0.4999F, f29);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f25, 0.0F, f26, j, k, l, 0.0F, f29);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f25, f4, f26, j, k, l, 0.0F, f30);
-            float f31 = 0.0F;
-            if (entityIn.tickCount % 4 > 1) {
-                f31 = 0.5F;
-            }
+            collector.submitCustomGeometry(poseStack, beamType, (pose, consumer) -> {
 
-            vertex(ivertexbuilder, matrix4f, matrix3f, f11, f4, f12, j, k, l, 0.5F, f31 + 0.5F);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f13, f4, f14, j, k, l, 1.0F, f31 + 0.5F);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f17, f4, f18, j, k, l, 1.0F, f31);
-            vertex(ivertexbuilder, matrix4f, matrix3f, f15, f4, f16, j, k, l, 0.5F, f31);
-            matrixStackIn.popPose();
+                Matrix4f mat = pose.pose();
+                Matrix3f normalMatrix = pose.normal();
+
+                vertex(consumer, mat, pose,
+                        f19, f4, f20,
+                        j, k, l,
+                        0.4999F, f30);
+
+                vertex(consumer, mat, pose,
+                        f19, 0.0F, f20,
+                        j, k, l,
+                        0.4999F, f29);
+
+                vertex(consumer, mat, pose,
+                        f21, 0.0F, f22,
+                        j, k, l,
+                        0.0F, f29);
+
+                vertex(consumer, mat, pose,
+                        f21, f4, f22,
+                        j, k, l,
+                        0.0F, f30);
+
+                vertex(consumer, mat, pose,
+                        f23, f4, f24,
+                        j, k, l,
+                        0.4999F, f30);
+
+                vertex(consumer, mat, pose,
+                        f23, 0.0F, f24,
+                        j, k, l,
+                        0.4999F, f29);
+
+                vertex(consumer, mat, pose,
+                        f25, 0.0F, f26,
+                        j, k, l,
+                        0.0F, f29);
+
+                vertex(consumer, mat, pose,
+                        f25, f4, f26,
+                        j, k, l,
+                        0.0F, f30);
+            });
+            poseStack.popPose();
         }
 
+        if (state.leashStates != null) {
+            for (EntityRenderState.LeashState leashState : state.leashStates) {
+                collector.submitLeash(poseStack, leashState);
+            }
+        }
+        this.submitNameDisplay(state, poseStack, collector, cameraState);
     }
 
-    public ResourceLocation getTextureLocation(EntityMungus entity) {
-        return TEXTURE;
-    }
-
-    static class MungusSackLayer extends RenderLayer<EntityMungus, ModelMungus> {
+    private final class MungusSackLayer extends RenderLayer<CitadelLivingRenderState, CitadelEntityModelBridge<EntityMungus>> {
 
         public MungusSackLayer(RenderMungus p_i50928_1_) {
             super(p_i50928_1_);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn,
-                EntityMungus entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks,
-                float ageInTicks, float netHeadYaw, float headPitch) {
-            VertexConsumer lead = bufferIn.getBuffer(AMRenderTypes.getEyesFlickering(TEXTURE_SACK_OVERLAY, 0));
-            float alpha = 0.75F + (Mth.cos(ageInTicks * 0.2F) + 1F) * 0.125F;
-            this.getParentModel().renderToBuffer(matrixStackIn, lead, 240, OverlayTexture.NO_OVERLAY,
-                    AMColorUtil.packColor(1.0F, 1.0F, 1.0F, alpha));
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, CitadelLivingRenderState state, float netHeadYaw, float headPitch) {
+            EntityMungus entitylivingbaseIn = state.citadelEntity instanceof EntityMungus m ? m : null;
+            if (entitylivingbaseIn == null) {
+                return;
+            }
+            this.getParentModel().setupAnim(state);
+            PoseStack citadelPoseStack = new PoseStack();
+            collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.getEyesFlickering(TEXTURE_SACK_OVERLAY, 0), (pose, lead) ->
+                AlexAdvancedEntityModel.withCitadelSubmitPose(pose, citadelPoseStack, scratch -> RenderMungus.this.mungusModel.renderToBuffer(scratch, lead, 240, OverlayTexture.NO_OVERLAY, -1))
+            );
             if (entitylivingbaseIn.getBeamTarget() != null) {
-                VertexConsumer beam = bufferIn.getBuffer(AMRenderTypes.getGhost(TEXTURE_BEAM_OVERLAY));
-                float beamAlpha = 0.75F + (Mth.cos(ageInTicks * 1) + 1F) * 0.125F;
-                this.getParentModel().renderToBuffer(matrixStackIn, beam, 240,
-                        LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0),
-                        AMColorUtil.packColor(1.0F, 1.0F, 1.0F, beamAlpha));
+                collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.getGhost(TEXTURE_BEAM_OVERLAY), (pose, beam) ->
+                    AlexAdvancedEntityModel.withCitadelSubmitPose(pose, citadelPoseStack, scratch -> RenderMungus.this.mungusModel.renderToBuffer(scratch, beam, 240, LivingEntityRenderer.getOverlayCoords(state, 0.0F), -1))
+                );
             }
             String s = ChatFormatting.stripFormatting(entitylivingbaseIn.getName().getString());
             if (s != null && s.toLowerCase().contains("drip")) {
-                VertexConsumer shoeBuffer = bufferIn.getBuffer(AMRenderTypes.entityCutoutNoCull(TEXTURE_SHOES));
-                matrixStackIn.pushPose();
-                this.getParentModel().renderShoes();
-                this.getParentModel().renderToBuffer(matrixStackIn, shoeBuffer, packedLightIn,
-                        OverlayTexture.NO_OVERLAY, -1);
-                this.getParentModel().postRenderShoes();
-                matrixStackIn.popPose();
+                collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.entityCutoutNoCull(TEXTURE_SHOES), (pose, shoeBuffer) -> {
+                    matrixStackIn.pushPose();
+                    RenderMungus.this.mungusModel.renderShoes();
+                    AlexAdvancedEntityModel.withCitadelSubmitPose(pose, citadelPoseStack, scratch -> RenderMungus.this.mungusModel.renderToBuffer(scratch, shoeBuffer, packedLightIn, OverlayTexture.NO_OVERLAY, -1));
+                    RenderMungus.this.mungusModel.postRenderShoes();
+                    matrixStackIn.popPose();
+                });
             }
         }
     }
 
-    static class MungusMushroomLayer extends RenderLayer<EntityMungus, ModelMungus> {
+    private final class MungusMushroomLayer extends RenderLayer<CitadelLivingRenderState, CitadelEntityModelBridge<EntityMungus>> {
 
         public MungusMushroomLayer(RenderMungus p_i50928_1_) {
             super(p_i50928_1_);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn,
-                EntityMungus entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks,
-                float ageInTicks, float netHeadYaw, float headPitch) {
-            BlockRenderDispatcher blockrendererdispatcher = Minecraft.getInstance().getBlockRenderer();
+        private void renderSingleMushroomBlock(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, int overlay, BlockState blockstate) {
+            BlockModelRenderState blockModelRenderState = new BlockModelRenderState();
+            Minecraft.getInstance().getBlockModelResolver().update(blockModelRenderState, blockstate, RenderMungus.this.blockDisplayContext);
+            blockModelRenderState.submit(matrixStackIn, collector, packedLightIn, overlay, 0);
+        }
+
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, CitadelLivingRenderState state, float netHeadYaw, float headPitch) {
+            EntityMungus entitylivingbaseIn = state.citadelEntity instanceof EntityMungus m ? m : null;
+            if (entitylivingbaseIn == null) {
+                return;
+            }
             BlockState blockstate = entitylivingbaseIn.getMushroomState();
             if (blockstate == null) {
                 return;
             }
-            int i = LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0.0F);
+            int i = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
             boolean altOrder = entitylivingbaseIn.isAltOrderMushroom();
             int mushroomCount = entitylivingbaseIn.getMushroomCount();
             matrixStackIn.pushPose();
@@ -257,7 +369,7 @@ public class RenderMungus extends MobRenderer<EntityMungus, ModelMungus> {
                 matrixStackIn.translate(0.2F, -1.4F, 0.15D);
                 matrixStackIn.scale(-1.0F, -1.0F, 1.0F);
                 matrixStackIn.translate(-0.5D, -0.5D, -0.5D);
-                blockrendererdispatcher.renderSingleBlock(blockstate, matrixStackIn, bufferIn, packedLightIn, i);
+                this.renderSingleMushroomBlock(matrixStackIn, collector, packedLightIn, i, blockstate);
                 matrixStackIn.popPose();
             }
             if (mushroomCount == 1 && altOrder || mushroomCount >= 2) {
@@ -265,44 +377,44 @@ public class RenderMungus extends MobRenderer<EntityMungus, ModelMungus> {
                 matrixStackIn.translate(-0.2F, -1.5F, -0.2D);
                 matrixStackIn.scale(-1.0F, -1.0F, 1.0F);
                 matrixStackIn.translate(-0.5D, -0.5D, -0.5D);
-                blockrendererdispatcher.renderSingleBlock(blockstate, matrixStackIn, bufferIn, packedLightIn, i);
+                this.renderSingleMushroomBlock(matrixStackIn, collector, packedLightIn, i, blockstate);
                 matrixStackIn.popPose();
             }
             if (mushroomCount >= 3) {
                 matrixStackIn.pushPose();
                 matrixStackIn.translate(0.76F, -0.4F, 0.1D);
-                matrixStackIn.mulPose(Axis.ZP.rotationDegrees(90F));
+                matrixStackIn.rotate(Axis.ZP.rotationDegrees(90F));
                 matrixStackIn.scale(-1.0F, -1.0F, 1.0F);
                 matrixStackIn.translate(-0.5D, -0.5D, -0.5D);
-                blockrendererdispatcher.renderSingleBlock(blockstate, matrixStackIn, bufferIn, packedLightIn, i);
+                this.renderSingleMushroomBlock(matrixStackIn, collector, packedLightIn, i, blockstate);
                 matrixStackIn.popPose();
             }
             if (mushroomCount >= 4) {
                 matrixStackIn.pushPose();
                 matrixStackIn.translate(-0.76F, -1.0F, 0.1D);
-                matrixStackIn.mulPose(Axis.ZP.rotationDegrees(-60F));
+                matrixStackIn.rotate(Axis.ZP.rotationDegrees(-60F));
                 matrixStackIn.scale(-1.0F, -1.0F, 1.0F);
                 matrixStackIn.translate(-0.5D, -0.5D, -0.5D);
-                blockrendererdispatcher.renderSingleBlock(blockstate, matrixStackIn, bufferIn, packedLightIn, i);
+                this.renderSingleMushroomBlock(matrixStackIn, collector, packedLightIn, i, blockstate);
                 matrixStackIn.popPose();
             }
             if (mushroomCount >= 5) {
                 matrixStackIn.pushPose();
                 matrixStackIn.translate(-0.76F, -0.1F, 0.1D);
-                matrixStackIn.mulPose(Axis.ZP.rotationDegrees(-100F));
+                matrixStackIn.rotate(Axis.ZP.rotationDegrees(-100F));
                 matrixStackIn.scale(-1.0F, -1.0F, 1.0F);
                 matrixStackIn.translate(-0.5D, -0.5D, -0.5D);
-                blockrendererdispatcher.renderSingleBlock(blockstate, matrixStackIn, bufferIn, packedLightIn, i);
+                this.renderSingleMushroomBlock(matrixStackIn, collector, packedLightIn, i, blockstate);
                 matrixStackIn.popPose();
             }
             matrixStackIn.popPose();
             matrixStackIn.popPose();
-
         }
 
         protected void translateToBody(PoseStack matrixStack) {
-            this.getParentModel().root.translateAndRotate(matrixStack);
-            this.getParentModel().body.translateAndRotate(matrixStack);
+            ModelMungus model = (ModelMungus) this.getParentModel().citadel();
+            model.root.translateAndRotate(matrixStack);
+            model.body.translateAndRotate(matrixStack);
         }
     }
 

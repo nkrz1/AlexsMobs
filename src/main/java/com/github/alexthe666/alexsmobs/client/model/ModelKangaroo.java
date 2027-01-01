@@ -11,11 +11,12 @@ import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
-public class ModelKangaroo extends AdvancedEntityModel<EntityKangaroo> {
+public class ModelKangaroo extends AlexAdvancedEntityModel<EntityKangaroo> {
 	public final AdvancedModelBox root;
 	public final AdvancedModelBox body;
 	public final AdvancedModelBox pouch;
@@ -239,7 +240,7 @@ public class ModelKangaroo extends AdvancedEntityModel<EntityKangaroo> {
 	@Override
 	public void setupAnim(EntityKangaroo entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch){
 		animate(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-		float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
 		float jumpRotation = Mth.sin(entity.getJumpCompletion(partialTick) * 3.1415927F);
 		float walkSpeed = 1F;
 		float walkDegree = 0.5F;
@@ -331,8 +332,9 @@ public class ModelKangaroo extends AdvancedEntityModel<EntityKangaroo> {
 		}
 	}
 
+	// @Override removed - signature changed in 1.21
 	@Override
-	public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
+    public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
 		if (this.young) {
 			float f = 1.65F;
 			head.setScale(f, f, f);
@@ -342,11 +344,11 @@ public class ModelKangaroo extends AdvancedEntityModel<EntityKangaroo> {
 			matrixStackIn.translate(0.0D, 1.5D, 0D);
 			if(renderOnlyHead){
 				neck.setPos(0.0F, 0F, 0.0F);
-				this.neck.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+				this.neck.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
 			}else{
 				neck.setPos(0.0F, 2.0F, -8.0F);
 				parts().forEach((p_228292_8_) -> {
-					p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+					p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
 				});
 			}
 			matrixStackIn.popPose();
@@ -354,7 +356,7 @@ public class ModelKangaroo extends AdvancedEntityModel<EntityKangaroo> {
 		} else {
 			matrixStackIn.pushPose();
 			parts().forEach((p_228290_8_) -> {
-				p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+				p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
 			});
 			matrixStackIn.popPose();
 		}
@@ -374,5 +376,24 @@ public class ModelKangaroo extends AdvancedEntityModel<EntityKangaroo> {
 		AdvancedModelBox.rotateAngleX = x;
 		AdvancedModelBox.rotateAngleY = y;
 		AdvancedModelBox.rotateAngleZ = z;
+	}
+
+	/**
+	 * Copies animated pose from this model to a vanilla humanoid armor model used by {@code LayerKangarooArmor}.
+	 */
+	public void copyArmorPoseToHumanoid(net.minecraft.client.model.HumanoidModel<?> dest) {
+		copyPart(dest.head, this.head);
+		copyPart(dest.hat, this.head);
+		copyPart(dest.body, this.body);
+		copyPart(dest.leftArm, this.arm_left);
+		copyPart(dest.rightArm, this.arm_right);
+		copyPart(dest.leftLeg, this.leg_left);
+		copyPart(dest.rightLeg, this.leg_right);
+	}
+
+	private static void copyPart(ModelPart dest, AdvancedModelBox src) {
+		dest.xRot = src.rotateAngleX;
+		dest.yRot = src.rotateAngleY;
+		dest.zRot = src.rotateAngleZ;
 	}
 }

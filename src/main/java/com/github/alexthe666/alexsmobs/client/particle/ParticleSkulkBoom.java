@@ -4,123 +4,143 @@ import com.github.alexthe666.alexsmobs.client.render.AMRenderTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 public class ParticleSkulkBoom extends Particle {
-    private static final ResourceLocation TEXTURE = ResourceLocation
-            .parse("alexsmobs:textures/particle/skulk_boom.png");
+    public static final ParticleRenderType SKULK_BOOM = new ParticleRenderType("alexsmobs_skulk_boom", "SB");
+
     private float size;
     private float prevSize;
+    private float alpha = 1.0F;
     private float prevAlpha;
     private final float alphaDecrease;
 
-    private ParticleSkulkBoom(ClientLevel world, double x, double y, double z, double motionX, double motionY,
-            double motionZ) {
+    private ParticleSkulkBoom(ClientLevel world, double x, double y, double z, double motionX, double motionY, double motionZ) {
         super(world, x, y, z);
+        Minecraft.getInstance().getTextureManager().getTexture(AMRenderTypes.SKULK_BOOM_TEXTURE);
         this.setSize(1, 0.1F);
-        this.alpha = 1F;
         this.gravity = 0.0F;
         this.xd = motionX;
         this.yd = motionY;
         this.zd = motionZ;
         this.lifetime = 20 + this.random.nextInt(20);
-        this.alphaDecrease = 1F / (float) Math.max(this.lifetime, 1F);
+        this.alphaDecrease = 1F / (float) Math.max(this.lifetime, 1);
         this.size = 0.3F;
+        this.prevSize = this.size;
+        this.prevAlpha = 1F;
     }
 
+    @Override
     public void tick() {
         super.tick();
-        this.prevSize = size;
-        this.prevAlpha = alpha;
+        this.prevSize = this.size;
+        this.prevAlpha = this.alpha;
         this.size += 0.3F;
         this.xd *= 0.1D;
         this.yd *= 0.8D;
         this.zd *= 0.1D;
         if (this.alpha > 0.0F) {
-            this.alpha = Math.max(this.alpha - alphaDecrease, 0.0F);
+            this.alpha = Math.max(this.alpha - this.alphaDecrease, 0.0F);
         }
-        this.setSize(1 + size, 0.1F);
-    }
-
-    public void render(VertexConsumer vertexConsumer, Camera camera, float partialTick) {
-        Vec3 vec3 = camera.getPosition();
-        float f = (float) (Mth.lerp((double) partialTick, this.xo, this.x) - vec3.x());
-        float f1 = (float) (Mth.lerp((double) partialTick, this.yo, this.y) - vec3.y());
-        float f2 = (float) (Mth.lerp((double) partialTick, this.zo, this.z) - vec3.z());
-        Quaternionf quaternion = Axis.XP.rotationDegrees(90F);
-        MultiBufferSource.BufferSource multibuffersource$buffersource = Minecraft.getInstance().renderBuffers()
-                .bufferSource();
-        VertexConsumer portalStatic = multibuffersource$buffersource.getBuffer(AMRenderTypes.getSkulkBoom());
-        PoseStack posestack = new PoseStack();
-        PoseStack.Pose posestack$pose = posestack.last();
-        Matrix4f matrix4f = posestack$pose.pose();
-        Matrix3f matrix3f = posestack$pose.normal();
-        float f4 = prevSize + partialTick * (size - prevSize);
-        float alphaLerp = prevAlpha + partialTick * (alpha - prevAlpha);
-        Vector3f vector3f1 = new Vector3f(-1.0F, -1.0F, 0.0F);
-        vector3f1.rotate(quaternion);
-        Vector3f[] avector3f = new Vector3f[] { new Vector3f(-1.0F, -1.0F, 0.0F), new Vector3f(-1.0F, 1.0F, 0.0F),
-                new Vector3f(1.0F, 1.0F, 0.0F), new Vector3f(1.0F, -1.0F, 0.0F) };
-
-        for (int i = 0; i < 4; ++i) {
-            Vector3f vector3f = avector3f[i];
-            vector3f.rotate(quaternion);
-            vector3f.mul(f4);
-            vector3f.add(f, f1, f2);
-        }
-        float f7 = 0;
-        float f8 = 1;
-        float f5 = 0;
-        float f6 = 1;
-        int j = 240;
-        // In 1.21, vertex() uses addVertex with Matrix4f from the pose stack, setNormal
-        // takes Pose
-        portalStatic.addVertex(avector3f[0].x(), avector3f[0].y(), avector3f[0].z())
-                .setColor(this.rCol, this.gCol, this.bCol, alphaLerp).setUv(f8, f6)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(j).setNormal(0.0F, -1.0F, 0.0F);
-        portalStatic.addVertex(avector3f[1].x(), avector3f[1].y(), avector3f[1].z())
-                .setColor(this.rCol, this.gCol, this.bCol, alphaLerp).setUv(f8, f5)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(j).setNormal(0.0F, -1.0F, 0.0F);
-        portalStatic.addVertex(avector3f[2].x(), avector3f[2].y(), avector3f[2].z())
-                .setColor(this.rCol, this.gCol, this.bCol, alphaLerp).setUv(f7, f5)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(j).setNormal(0.0F, -1.0F, 0.0F);
-        portalStatic.addVertex(avector3f[3].x(), avector3f[3].y(), avector3f[3].z())
-                .setColor(this.rCol, this.gCol, this.bCol, alphaLerp).setUv(f7, f6)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(j).setNormal(0.0F, -1.0F, 0.0F);
-
-        multibuffersource$buffersource.endBatch();
+        this.setSize(1 + this.size, 0.1F);
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.CUSTOM;
+    public ParticleRenderType getGroup() {
+        return SKULK_BOOM;
     }
 
-    @OnlyIn(Dist.CLIENT)
+    void submitBoom(SubmitNodeCollector collector, Camera camera, float partialTick) {
+        Vec3 cameraPos = camera.position();
+        float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x());
+        float y = (float) (Mth.lerp(partialTick, this.yo, this.y) - cameraPos.y());
+        float z = (float) (Mth.lerp(partialTick, this.zo, this.z) - cameraPos.z());
+        float scale = this.prevSize + partialTick * (this.size - this.prevSize);
+        float alphaLerp = this.prevAlpha + partialTick * (this.alpha - this.prevAlpha);
+        Quaternionf flat = Axis.XP.rotationDegrees(90.0F);
+        Vector3f[] corners = new Vector3f[]{
+                new Vector3f(-1.0F, -1.0F, 0.0F),
+                new Vector3f(-1.0F, 1.0F, 0.0F),
+                new Vector3f(1.0F, 1.0F, 0.0F),
+                new Vector3f(1.0F, -1.0F, 0.0F)
+        };
+        for (Vector3f corner : corners) {
+            corner.rotate(flat);
+            corner.mul(scale);
+            corner.add(x, y, z);
+        }
+        int color = ARGB.colorFromFloat(alphaLerp, 1.0F, 1.0F, 1.0F);
+        PoseStack poseStack = new PoseStack();
+        collector.submitCustomGeometry(poseStack, AMRenderTypes.getSkulkBoom(), (pose, consumer) -> {
+            Matrix4f matrix = pose.pose();
+            vertex(consumer, matrix, corners[0], 1.0F, 1.0F, color);
+            vertex(consumer, matrix, corners[1], 1.0F, 0.0F, color);
+            vertex(consumer, matrix, corners[2], 0.0F, 0.0F, color);
+            vertex(consumer, matrix, corners[3], 0.0F, 1.0F, color);
+        });
+    }
+
+    private static void vertex(VertexConsumer consumer, Matrix4f matrix, Vector3f pos, float u, float v, int color) {
+        consumer.addVertex(matrix, pos.x(), pos.y(), pos.z())
+                .setColor(color)
+                .setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(240)
+                .setNormal(0.0F, -1.0F, 0.0F);
+    }
+
+    public static final class SkulkBoomParticleGroup extends ParticleGroup<ParticleSkulkBoom> {
+        public SkulkBoomParticleGroup(ParticleEngine engine) {
+            super(engine);
+        }
+
+        @Override
+        public ParticleGroupRenderState extractRenderState(Frustum frustum, Camera camera, float partialTick) {
+            List<ParticleSkulkBoom> list = new ArrayList<>();
+            for (ParticleSkulkBoom particle : this.particles) {
+                if (frustum.pointInFrustum(particle.x, particle.y, particle.z)) {
+                    list.add(particle);
+                }
+            }
+            return new SkulkBoomState(list, partialTick);
+        }
+    }
+
+    private record SkulkBoomState(List<ParticleSkulkBoom> particles, float partialTick) implements ParticleGroupRenderState {
+        @Override
+        public void submit(SubmitNodeCollector collector, CameraRenderState cameraRenderState) {
+            Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+            for (ParticleSkulkBoom particle : this.particles) {
+                particle.submitBoom(collector, camera, this.partialTick);
+            }
+        }
+    }
+
     public static class Factory implements ParticleProvider<SimpleParticleType> {
-        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z,
-                double xSpeed, double ySpeed, double zSpeed) {
+        @Override
+        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource random) {
             return new ParticleSkulkBoom(worldIn, x, y, z, xSpeed, ySpeed, zSpeed);
         }
     }

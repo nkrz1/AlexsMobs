@@ -1,5 +1,8 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.block.AMBlockRegistry;
 import com.github.alexthe666.alexsmobs.block.BlockEnderResidue;
@@ -14,14 +17,13 @@ import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,34 +48,33 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-
 import javax.annotation.Nullable;
 import java.util.*;
 
 public class EntityVoidWorm extends Monster {
 
-    public static final ResourceKey<LootTable> SPLITTER_LOOT = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath("alexsmobs", "entities/void_worm_splitter"));
-    private static final EntityDataAccessor<Optional<UUID>> CHILD_UUID = SynchedEntityData.defineId(EntityVoidWorm.class, EntityDataSerializers.OPTIONAL_UUID);
-    private static final EntityDataAccessor<Optional<UUID>> SPLIT_FROM_UUID = SynchedEntityData.defineId(EntityVoidWorm.class, EntityDataSerializers.OPTIONAL_UUID);
+    public static final net.minecraft.resources.ResourceKey<net.minecraft.world.level.storage.loot.LootTable> SPLITTER_LOOT = 
+        net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, 
+            Identifier.fromNamespaceAndPath("alexsmobs", "entities/void_worm_splitter"));
+    private static final EntityDataAccessor<Optional<UUID>> CHILD_UUID = SynchedEntityData.defineId(EntityVoidWorm.class, AMEntityRegistry.OPTIONAL_UUID_SERIALIZER.get());
+    private static final EntityDataAccessor<Optional<UUID>> SPLIT_FROM_UUID = SynchedEntityData.defineId(EntityVoidWorm.class, AMEntityRegistry.OPTIONAL_UUID_SERIALIZER.get());
     private static final EntityDataAccessor<Integer> SEGMENT_COUNT = SynchedEntityData.defineId(EntityVoidWorm.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> JAW_TICKS = SynchedEntityData.defineId(EntityVoidWorm.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> WORM_ANGLE = SynchedEntityData.defineId(EntityVoidWorm.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> SPEEDMOD = SynchedEntityData.defineId(EntityVoidWorm.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> SPLITTER = SynchedEntityData.defineId(EntityVoidWorm.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> PORTAL_TICKS = SynchedEntityData.defineId(EntityVoidWorm.class, EntityDataSerializers.INT);
-    private final ServerBossEvent bossInfo = (ServerBossEvent) (new ServerBossEvent(this.getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS)).setDarkenScreen(true);
+    private final ServerBossEvent bossInfo = (ServerBossEvent) new ServerBossEvent(this.getUUID(), this.getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS).setDarkenScreen(true);
     public float prevWormAngle;
     public float prevJawProgress;
     public float jawProgress;
@@ -100,11 +101,6 @@ public class EntityVoidWorm extends Monster {
         return AMSoundRegistry.VOID_WORM_HURT.get();
     }
 
-    @Override
-    public boolean canUsePortal(boolean allowVehicles) {
-        return false;
-    }
-
     protected SoundEvent getDeathSound() {
         return AMSoundRegistry.VOID_WORM_HURT.get();
     }
@@ -113,21 +109,25 @@ public class EntityVoidWorm extends Monster {
         return isSilent() ? 0 : 5;
     }
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.voidWormSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
-    public static boolean canVoidWormSpawn(EntityType animal, LevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource random) {
+    public static boolean canVoidWormSpawn(EntityType animal, LevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
         return true;
     }
 
     public static AttributeSupplier.Builder bakeAttributes() {
-        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, AMConfig.voidWormMaxHealth).add(Attributes.ARMOR, 4.0D).add(Attributes.FOLLOW_RANGE, 256.0D).add(Attributes.MOVEMENT_SPEED, 0.3F).add(Attributes.ATTACK_DAMAGE, 5).add(Attributes.STEP_HEIGHT, 1.0D);
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, AMConfig.voidWormMaxHealth).add(Attributes.ARMOR, 4.0D).add(Attributes.FOLLOW_RANGE, 256.0D).add(Attributes.MOVEMENT_SPEED, 0.3F).add(Attributes.ATTACK_DAMAGE, 5);
     }
 
-    @Nullable
-    protected ResourceKey<LootTable> getDefaultLootTable() {
-        return this.isSplitter() ? SPLITTER_LOOT : super.getDefaultLootTable();
+    @Override
+    protected void dropFromLootTable(ServerLevel level, DamageSource source, boolean playerKilled) {
+        if (this.isSplitter()) {
+            this.dropFromLootTable(level, source, playerKilled, SPLITTER_LOOT);
+        } else {
+            super.dropFromLootTable(level, source, playerKilled);
+        }
     }
 
     public void kill() {
@@ -136,7 +136,7 @@ public class EntityVoidWorm extends Monster {
 
     public void die(DamageSource cause) {
        super.die(cause);
-       if(!this.level().isClientSide && !this.isSplitter()){
+       if(!this.level().isClientSide() && !this.isSplitter()){
            if(cause != null && cause.getEntity() instanceof ServerPlayer) {
                AMAdvancementTriggerRegistry.VOID_WORM_SLAY_HEAD.get().trigger((ServerPlayer) cause.getEntity());
            }
@@ -144,8 +144,8 @@ public class EntityVoidWorm extends Monster {
     }
 
     @Override
-    public ItemEntity spawnAtLocation(ItemStack stack) {
-        ItemEntity itementity = this.spawnAtLocation(stack, 0.0F);
+    public @Nullable ItemEntity spawnAtLocation(ServerLevel level, ItemStack stack, float offsetY) {
+        ItemEntity itementity = super.spawnAtLocation(level, stack, offsetY);
         if (itementity != null) {
             itementity.setNoGravity(true);
             itementity.setGlowingTag(true);
@@ -154,14 +154,14 @@ public class EntityVoidWorm extends Monster {
         return itementity;
     }
 
-    // dropAllDeathLoot has different signature in 1.21 - takes ServerLevel and DamageSource
-    protected void dropAllDeathLoot(DamageSource source) {
+    // dropAllDeathLoot removed in 1.21 - handled in tickDeath instead
+    protected void dropAllDeathLootCustom(DamageSource source) {
 
     }
 
     private void placeDropsSafely(Collection<ItemEntity> drops) {
         BlockPos pos = this.blockPosition();
-        while(!level().getBlockState(pos).canBeReplaced() && pos.getY() < level().getMaxBuildHeight() - 2){
+        while (!this.level().getBlockState(pos).canBeReplaced() && pos.getY() < this.level().dimensionType().minY() + this.level().dimensionType().height() - 2) {
             pos = pos.above();
         }
         int radius = 2;
@@ -171,14 +171,14 @@ public class EntityVoidWorm extends Monster {
                 for(int z = -radius; z <= radius; z++){
                     double sq = x * x + y * y + z * z;
                     BlockPos pos1 = pos.offset(x, y, z);
-                    BlockState state = level().getBlockState(pos1);
+                    BlockState state = this.level().getBlockState(pos1);
                     if(sq <= radius * radius && sq >= (radius * radius) - 2.0F && (state.canBeReplaced() || state.is(AMBlockRegistry.ENDER_RESIDUE.get()))){
-                        level().setBlockAndUpdate(pos1, residue);
+                        this.level().setBlockAndUpdate(pos1, residue);
                     }
                 }
             }
         }
-        level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        this.level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         for(ItemEntity drop : drops){
             drop.setPos(Vec3.atBottomCenterOf(pos));
             drop.setGlowingTag(true);
@@ -186,14 +186,14 @@ public class EntityVoidWorm extends Monster {
             drop.setDefaultPickUpDelay();
             drop.setUnlimitedLifetime();
             drop.setDeltaMovement(Vec3.ZERO);
-            level().addFreshEntity(drop);
+            this.level().addFreshEntity(drop);
         }
 
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return source.is(DamageTypes.FALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.IN_WALL)  || source.is(DamageTypes.LAVA) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypeTags.IS_FIRE) || super.isInvulnerableTo(source);
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        return source.is(DamageTypes.FALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.IN_WALL)  || source.is(DamageTypes.LAVA) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypeTags.IS_FIRE) || super.isInvulnerableTo(level, source);
     }
 
     @Override
@@ -211,19 +211,17 @@ public class EntityVoidWorm extends Monster {
     }
 
     protected PathNavigation createNavigation(Level worldIn) {
-        return new DirectPathNavigator(this, level());
+        return new DirectPathNavigator(this, this.level());
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        if (compound.hasUUID("ChildUUID")) {
-            this.setChildId(compound.getUUID("ChildUUID"));
-        }
-        this.setWormSpeed(compound.getFloat("WormSpeed"));
-        this.setSplitter(compound.getBoolean("Splitter"));
-        this.setPortalTicks(compound.getInt("PortalTicks"));
-        this.makeIdlePortalCooldown = compound.getInt("MakePortalTime");
-        this.makePortalCooldown = compound.getInt("MakePortalCooldown");
+        compound.read("ChildUUID", UUIDUtil.CODEC).ifPresent(this::setChildId);
+        this.setWormSpeed(compound.getFloatOr("WormSpeed", 0.0F));
+        this.setSplitter(compound.getBooleanOr("Splitter", false));
+        this.setPortalTicks(compound.getIntOr("PortalTicks", 0));
+        this.makeIdlePortalCooldown = compound.getIntOr("MakePortalTime", 0);
+        this.makePortalCooldown = compound.getIntOr("MakePortalCooldown", 0);
         if (this.hasCustomName()) {
             this.bossInfo.setName(this.getDisplayName());
         }
@@ -239,10 +237,10 @@ public class EntityVoidWorm extends Monster {
         return true;
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         if (this.getChildId() != null) {
-            compound.putUUID("ChildUUID", this.getChildId());
+            compound.store("ChildUUID", UUIDUtil.CODEC, this.getChildId());
         }
         compound.putInt("PortalTicks", getPortalTicks());
         compound.putInt("MakePortalTime", makeIdlePortalCooldown);
@@ -253,8 +251,8 @@ public class EntityVoidWorm extends Monster {
 
     public Entity getChild() {
         UUID id = getChildId();
-        if (id != null && !this.level().isClientSide) {
-            return ((ServerLevel) level()).getEntity(id);
+        if (id != null && !this.level().isClientSide()) {
+            return ((ServerLevel) this.level()).getEntity(id);
         }
         return null;
     }
@@ -286,7 +284,7 @@ public class EntityVoidWorm extends Monster {
         } else if (this.getWormAngle() < 0) {
             this.setWormAngle(Math.min(this.getWormAngle() + 20, 0));
         }
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             if (!fullyThrough) {
                 this.setDeltaMovement(this.getDeltaMovement().multiply(0.9F, 0.9F, 0.9F).add(0, -0.01, 0));
             } else {
@@ -326,13 +324,15 @@ public class EntityVoidWorm extends Monster {
                     launch(entity, false);
                 }
             }
+            // setMaxUpStep removed in 1.21
         }else{
             this.setDeltaMovement(new Vec3(0, 0.03F, 0));
         }
         yBodyRot = getYRot();
         final float f2 = (float) -((float) this.getDeltaMovement().y * (double) Mth.RAD_TO_DEG);
         this.setXRot(f2);
-        if (!this.level().isClientSide) {
+        // setMaxUpStep removed in 1.21
+        if (!this.level().isClientSide()) {
             Entity child = getChild();
             if (child == null) {
                 LivingEntity partParent = this;
@@ -346,7 +346,7 @@ public class EntityVoidWorm extends Monster {
                         scale = scale * 0.85F;
                     }
                     EntityVoidWormPart part = new EntityVoidWormPart(AMEntityRegistry.VOID_WORM_PART.get(), partParent,  1.0F + (scale * (tail ? 0.65F : 0.3F)) + (i == 0 ? 0.8F : 0), 180, i == 0 ? -0.0F : i == segments - tailstart ? -0.3F : 0);
-                    part.setInvulnerable(partParent.isInvulnerable());
+                    part.setPermanentlyInvulnerable(partParent.isInvulnerable());
                     part.setParent(partParent);
                     if (updatePostSummon) {
                         part.setPortalTicks(i * 2);
@@ -361,7 +361,7 @@ public class EntityVoidWorm extends Monster {
                     }
                     part.setInitialPartPos(this);
                     partParent = part;
-                    level().addFreshEntity(part);
+                    this.level().addFreshEntity(part);
                 }
             }
         }
@@ -380,7 +380,7 @@ public class EntityVoidWorm extends Monster {
         if (updatePostSummon) {
             updatePostSummon = false;
         }
-        if (!this.isSilent() && !this.level().isClientSide) {
+        if (!this.isSilent() && !this.level().isClientSide()) {
             this.level().broadcastEntityEvent(this, (byte) 67);
         }
     }
@@ -402,27 +402,19 @@ public class EntityVoidWorm extends Monster {
             DamageSource source = this.getLastDamageSource() == null ? damageSources().generic() : this.getLastDamageSource();
             Entity entity = source.getEntity();
 
-            // In 1.21, getLootingLevel is removed from CommonHooks, use EnchantmentHelper directly if needed
             this.captureDrops(new java.util.ArrayList<>());
 
-            final boolean flag = this.lastHurtByPlayerTime > 0;
-            if (this.shouldDropLoot() && this.level().getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
-                this.dropFromLootTable(source, flag);
-                // dropCustomDeathLoot takes ServerLevel in 1.21
-                if (this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-                    this.dropCustomDeathLoot(serverLevel, source, flag);
-                }
+            ServerLevel serverLevel = (ServerLevel) this.level();
+            final boolean playerKilled = this.lastHurtByPlayerMemoryTime > 0;
+            if (this.shouldDropLoot(serverLevel) && serverLevel.getGameRules().get(GameRules.MOB_DROPS)) {
+                this.dropFromLootTable(serverLevel, source, playerKilled);
             }
-            this.dropEquipment();
-            // dropExperience takes an Entity parameter in 1.21
-            if (entity != null) {
-                this.dropExperience(entity);
-            }
+            this.dropEquipment(serverLevel);
+            this.dropExperience(serverLevel, source.getEntity());
 
             Collection<ItemEntity> drops = captureDrops(null);
 
-            // In 1.21, onLivingDrops takes 4 params: (entity, source, drops, recentlyHit)
-            if (!net.neoforged.neoforge.common.CommonHooks.onLivingDrops(this, source, drops, lastHurtByPlayerTime > 0)){
+            if (!net.neoforged.neoforge.common.CommonHooks.onLivingDrops(this, source, drops, playerKilled)){
                 if(!drops.isEmpty()){
                     this.placeDropsSafely(drops);
                 }
@@ -462,7 +454,7 @@ public class EntityVoidWorm extends Monster {
     }
 
     public void resetWormScales() {
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             Entity child = getChild();
             if (child == null) {
                 LivingEntity nextPart = this;
@@ -485,8 +477,8 @@ public class EntityVoidWorm extends Monster {
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType
-            reason, @Nullable SpawnGroupData spawnDataIn, @Nullable CompoundTag dataTag) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason
+            reason, @Nullable SpawnGroupData spawnDataIn) {
         this.setSegmentCount(25 + random.nextInt(15));
         this.setXRot(0.0F);
         this.setBaseMaxHealth(AMConfig.voidWormMaxHealth, true);
@@ -581,7 +573,6 @@ public class EntityVoidWorm extends Monster {
         entities.stream().filter(entity -> !(entity instanceof EntityVoidWormPart) && entity.isPushable()).forEach(entity -> entity.push(this));
     }
 
-    @Override
     public void push(Entity entityIn) {
 
     }
@@ -590,7 +581,7 @@ public class EntityVoidWorm extends Monster {
         if (this.getTarget() != null) {
             createPortal(this.getTarget().position().add(random.nextInt(8) - 4, 2 + random.nextInt(3), random.nextInt(8) - 4));
         } else {
-            Vec3 vec = Vec3.atCenterOf(level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, this.blockPosition().above(random.nextInt(10) + 10)));
+            Vec3 vec = Vec3.atCenterOf(this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, this.blockPosition().above(random.nextInt(10) + 10)));
             createPortal(vec);
         }
     }
@@ -604,13 +595,13 @@ public class EntityVoidWorm extends Monster {
         Vec3 vec = null;
         for (int i = 0; i < 15; i++) {
             BlockPos pos = AMBlockPos.fromCoords(this.getX() + random.nextInt(60) - 30, 0, this.getZ() + random.nextInt(60) - 30);
-            BlockPos height = level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
+            BlockPos height = this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
             if(height.getY() < 10){
                 height = height.above(50 + random.nextInt(50));
             }else{
                 height = height.above(random.nextInt(30));
             }
-            if (level().isEmptyBlock(height)) {
+            if (this.level().isEmptyBlock(height)) {
                 vec = Vec3.atBottomCenterOf(height);
             }
         }
@@ -620,22 +611,23 @@ public class EntityVoidWorm extends Monster {
     }
 
     public void createPortal(Vec3 from, Vec3 to, @Nullable Direction outDir) {
-        if (!this.level().isClientSide && portalTarget == null) {
+        if (!this.level().isClientSide() && portalTarget == null) {
             Vec3 Vector3d = new Vec3(this.getX(), this.getEyeY(), this.getZ());
             HitResult result = this.level().clip(new ClipContext(Vector3d, from, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
             Vec3 vec = result.getLocation() != null ? result.getLocation() : this.position();
             if (result instanceof BlockHitResult) {
                 BlockHitResult result1 = (BlockHitResult) result;
-                vec = vec.add(net.minecraft.world.phys.Vec3.atLowerCornerOf(result1.getDirection().getNormal()));
+                vec = vec.add(net.minecraft.world.phys.Vec3.atLowerCornerOf(result1.getDirection().getUnitVec3i()));
             }
-            EntityVoidPortal portal = AMEntityRegistry.VOID_PORTAL.get().create(level());
+            ServerLevel serverLevel = (ServerLevel) this.level();
+            EntityVoidPortal portal = AMEntityRegistry.VOID_PORTAL.get().create(serverLevel, EntitySpawnReason.MOB_SUMMONED);
             portal.setPos(vec.x, vec.y, vec.z);
             Vec3 dirVec = vec.subtract(this.position());
-            Direction dir = Direction.getNearest(dirVec.x, dirVec.y, dirVec.z);
+            Direction dir = Direction.getNearest(BlockPos.containing(dirVec.x, dirVec.y, dirVec.z), null);
             portal.setAttachmentFacing(dir);
             portal.setLifespan(10000);
-            if (!this.level().isClientSide) {
-                level().addFreshEntity(portal);
+            if (!this.level().isClientSide()) {
+                serverLevel.addFreshEntity(portal);
             }
             portalTarget = portal;
             portal.setDestination(AMBlockPos.fromCoords(to.x, to.y, to.z), outDir);
@@ -658,21 +650,21 @@ public class EntityVoidWorm extends Monster {
             return;
         }
         boolean flag = false;
-        if (!this.level().isClientSide && this.blockBreakCounter == 0 && net.neoforged.neoforge.event.EventHooks.canEntityGrief(level(), this)) {
+        if (!this.level().isClientSide() && this.blockBreakCounter == 0 && net.neoforged.neoforge.event.EventHooks.canEntityGrief((ServerLevel) this.level(), this)) {
             for (int a = (int) Math.round(this.getBoundingBox().minX); a <= (int) Math.round(this.getBoundingBox().maxX); a++) {
                 for (int b = (int) Math.round(this.getBoundingBox().minY) - 1; (b <= (int) Math.round(this.getBoundingBox().maxY) + 1) && (b <= 127); b++) {
                     for (int c = (int) Math.round(this.getBoundingBox().minZ); c <= (int) Math.round(this.getBoundingBox().maxZ); c++) {
                         BlockPos pos = new BlockPos(a, b, c);
-                        BlockState state = level().getBlockState(pos);
-                        FluidState fluidState = level().getFluidState(pos);
+                        BlockState state = this.level().getBlockState(pos);
+                        FluidState fluidState = this.level().getFluidState(pos);
                         Block block = state.getBlock();
-                        if (!state.isAir() && !state.getShape(level(), pos).isEmpty() && state.is(AMTagRegistry.VOID_WORM_BREAKABLES) && fluidState.isEmpty()) {
+                        if (!state.isAir() && !state.getShape(this.level(), pos).isEmpty() && state.is(AMTagRegistry.VOID_WORM_BREAKABLES) && fluidState.isEmpty()) {
                             if (block != Blocks.AIR) {
                                 this.setDeltaMovement(this.getDeltaMovement().multiply(0.6F, 1, 0.6F));
                                 flag = true;
-                                level().destroyBlock(pos, true);
+                                this.level().destroyBlock(pos, true);
                                 if (state.is(BlockTags.ICE)) {
-                                    level().setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
+                                    this.level().setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
                                 }
                             }
                         }
@@ -727,7 +719,7 @@ public class EntityVoidWorm extends Monster {
 
     private BlockPos getHeighestAirAbove(BlockPos radialPos, int limit) {
         BlockPos position = AMBlockPos.fromCoords(radialPos.getX(), this.getY(), radialPos.getZ());
-        while (position.getY() < 256 && position.getY() < this.getY() + limit && level().isEmptyBlock(position)) {
+        while (position.getY() < 256 && position.getY() < this.getY() + limit && this.level().isEmptyBlock(position)) {
             position = position.above();
         }
         return position;
@@ -735,7 +727,7 @@ public class EntityVoidWorm extends Monster {
 
     private BlockPos getGround(BlockPos in) {
         BlockPos position = AMBlockPos.fromCoords(in.getX(), this.getY(), in.getZ());
-        while (position.getY() > -63 && !level().getBlockState(position).isSolid()) {
+        while (position.getY() > -63 && !this.level().getBlockState(position).isSolid()) {
             position = position.below();
         }
         if (position.getY() < -62) {
@@ -744,9 +736,15 @@ public class EntityVoidWorm extends Monster {
         return position;
     }
 
-    public boolean isAlliedTo(Entity entityIn) {
-        return super.isAlliedTo(entityIn) || this.getSplitFromUUID() != null && this.getSplitFromUUID().equals(entityIn.getUUID()) ||
-                entityIn instanceof EntityVoidWorm && ((EntityVoidWorm) entityIn).getSplitFromUUID() != null && ((EntityVoidWorm) entityIn).getSplitFromUUID().equals(entityIn.getUUID());
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
+        if (this.getSplitFromUUID() != null && this.getSplitFromUUID().equals(entityIn.getUUID())) {
+            return true;
+        }
+        if (entityIn instanceof EntityVoidWorm) {
+            return ((EntityVoidWorm) entityIn).getSplitFromUUID() != null && ((EntityVoidWorm) entityIn).getSplitFromUUID().equals(entityIn.getUUID());
+        }
+        return super.considersEntityAsAlly(entityIn);
     }
 
     private void spit(Vec3 shotAt, boolean portal) {
@@ -767,9 +765,15 @@ public class EntityVoidWorm extends Monster {
     }
 
     private boolean wormAttack(Entity entity, DamageSource source, float dmg) {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return false;
+        }
         dmg *= AMConfig.voidWormDamageModifier;
-        // In 1.21, EnderDragon.reallyHurt is protected - use hurt() for both
-        return entity.hurt(source, entity instanceof EnderDragon ? dmg * 0.5F : dmg);
+        if (entity instanceof LivingEntity living) {
+            float apply = living instanceof EnderDragon ? dmg * 0.5F : dmg;
+            return living.hurtServer(serverLevel, source, apply);
+        }
+        return false;
     }
 
     public void playHurtSoundWorm(DamageSource source) {
@@ -972,8 +976,6 @@ public class EntityVoidWorm extends Monster {
             noPhysics = false;
         }
     }
-
-    @OnlyIn(Dist.CLIENT)
     public void handleEntityEvent(byte id) {
         if (id == 67) {
             AlexsMobs.PROXY.onEntityStatus(this, id);

@@ -9,7 +9,7 @@ import com.github.alexthe666.citadel.client.model.ModelAnimator;
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 
-public class ModelBunfungus extends AdvancedEntityModel<EntityBunfungus> {
+public class ModelBunfungus extends AlexAdvancedEntityModel<EntityBunfungus> {
     public final AdvancedModelBox root;
     public final AdvancedModelBox body;
     public final AdvancedModelBox belly;

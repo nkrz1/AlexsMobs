@@ -2,15 +2,20 @@ package com.github.alexthe666.alexsmobs.client.particle;
 
 import com.github.alexthe666.alexsmobs.entity.util.Maths;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.*;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SimpleAnimatedParticle;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 
 public class ParticleSunbirdFeather extends SimpleAnimatedParticle {
 
     private float initialRoll = 0;
 
-    private ParticleSunbirdFeather(ClientLevel world, double x, double y, double z, double xd, double yd, double zd, SpriteSet sprites) {
+    private ParticleSunbirdFeather(ClientLevel world, double x, double y, double z, double xd, double yd, double zd, SpriteSet sprites, RandomSource random) {
         super(world, x, y, z, sprites, 0.0F);
         this.friction = 0.96F;
         this.speedUpWhenYMotionIsBlocked = true;
@@ -20,7 +25,7 @@ public class ParticleSunbirdFeather extends SimpleAnimatedParticle {
         this.quadSize = 0.15F + this.random.nextFloat() * 0.2F;
         this.lifetime = 20 + this.random.nextInt(20);
         this.gravity = 0.02F;
-        this.pickSprite(sprites);
+        this.setSprite(sprites.get(random));
         float f = Mth.sqrt((float) (xd * xd + zd * zd));
         float f1 = -(float) Mth.atan2(yd, f) + Maths.rad(135);
         this.roll = f1 * 2F;
@@ -46,15 +51,16 @@ public class ParticleSunbirdFeather extends SimpleAnimatedParticle {
         }
     }
 
-    public int getLightColor(float p_189214_1_) {
-        int lvt_2_1_ = super.getLightColor(p_189214_1_);
+    @Override
+    public int getLightCoords(float partialTick) {
+        int lvt_2_1_ = super.getLightCoords(partialTick);
         int lvt_4_1_ = lvt_2_1_ >> 16 & 255;
         return 240 | lvt_4_1_ << 16;
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    public SingleQuadParticle.Layer getLayer() {
+        return SingleQuadParticle.Layer.TRANSLUCENT;
     }
 
     public static class Factory implements ParticleProvider<SimpleParticleType> {
@@ -64,8 +70,9 @@ public class ParticleSunbirdFeather extends SimpleAnimatedParticle {
             this.spriteSet = spriteSet;
         }
 
-        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
-            return new ParticleSunbirdFeather(worldIn, x, y, z, xSpeed, ySpeed, zSpeed, spriteSet);
+        @Override
+        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource random) {
+            return new ParticleSunbirdFeather(worldIn, x, y, z, xSpeed, ySpeed, zSpeed, spriteSet, random);
         }
     }
 }

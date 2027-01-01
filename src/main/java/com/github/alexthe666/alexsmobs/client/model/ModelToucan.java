@@ -10,7 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 
-public class ModelToucan extends AdvancedEntityModel<EntityToucan> {
+public class ModelToucan extends AlexAdvancedEntityModel<EntityToucan> {
     public final AdvancedModelBox root;
     public final AdvancedModelBox body;
     public final AdvancedModelBox tail;
@@ -97,6 +97,7 @@ public class ModelToucan extends AdvancedEntityModel<EntityToucan> {
         return ImmutableList.of(root, body, tail, left_wing, left_wingtip, right_wing, right_wingtip, right_leg, left_leg, head, beak);
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
         if (this.young) {
@@ -107,7 +108,7 @@ public class ModelToucan extends AdvancedEntityModel<EntityToucan> {
             matrixStackIn.scale(0.5F, 0.5F, 0.5F);
             matrixStackIn.translate(0.0D, 1.5D, 0D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+                p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
             });
             matrixStackIn.popPose();
             this.head.setScale(0.9F, 0.9F, 0.9F);
@@ -115,7 +116,7 @@ public class ModelToucan extends AdvancedEntityModel<EntityToucan> {
             this.head.setScale(0.9F, 0.9F, 0.9F);
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+                p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
             });
             matrixStackIn.popPose();
         }
@@ -131,7 +132,7 @@ public class ModelToucan extends AdvancedEntityModel<EntityToucan> {
         float walkDegree = 0.78F;
         float idleSpeed = 0.1F;
         float idleDegree = 0.1F;
-        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float flyProgress = entity.prevFlyProgress + (entity.flyProgress - entity.prevFlyProgress) * partialTick;
         float runProgress = Math.max(0, (limbSwingAmount * 5F) - flyProgress);
         float biteProgress = entity.prevPeckProgress + (entity.peckProgress - entity.prevPeckProgress) * partialTick;

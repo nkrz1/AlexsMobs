@@ -1,14 +1,16 @@
 package com.github.alexthe666.alexsmobs.item;
 
+import net.minecraft.util.Prediction;
+
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.effect.AMEffectRegistry;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -38,7 +40,7 @@ public class ItemFishOil extends Item {
                 ItemStack lvt_4_2_ = new ItemStack(Items.GLASS_BOTTLE);
                 Player lvt_5_1_ = (Player)p_77654_3_;
                 if (!lvt_5_1_.getInventory().add(lvt_4_2_)) {
-                    lvt_5_1_.drop(lvt_4_2_, false);
+                    lvt_5_1_.drop(lvt_4_2_, false, Prediction.SERVER_ONLY);
                 }
             }
 
@@ -46,23 +48,23 @@ public class ItemFishOil extends Item {
         }
     }
 
-    public int getUseDuration(ItemStack p_77626_1_, LivingEntity entity) {
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
         return 40;
     }
 
-    public UseAnim getUseAnimation(ItemStack p_77661_1_) {
-        return UseAnim.DRINK;
+    public ItemUseAnimation getUseAnimation(ItemStack p_77661_1_) {
+        return ItemUseAnimation.DRINK;
     }
 
     public SoundEvent getDrinkingSound() {
-        return SoundEvents.HONEY_DRINK;
+        return SoundEvents.HONEY_DRINK.value();
     }
 
     public SoundEvent getEatingSound() {
-        return SoundEvents.HONEY_DRINK;
+        return SoundEvents.HONEY_DRINK.value();
     }
 
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand interactionHand) {
+    public InteractionResult use(Level level, Player player, InteractionHand interactionHand) {
         return ItemUtils.startUsingInstantly(level, player, interactionHand);
     }
 }

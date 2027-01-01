@@ -8,23 +8,30 @@ import com.github.alexthe666.alexsmobs.entity.EntityMimicube;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderMimicube extends MobRenderer<EntityMimicube, ModelMimicube> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/mimicube.png");
+public class RenderMimicube extends MobRenderer<EntityMimicube, LivingEntityRenderState, CitadelEntityModelBridge<EntityMimicube>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/mimicube.png");
 
     public RenderMimicube(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelMimicube(), 0.5F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelMimicube()),  0.5F);
         this.addLayer(new LayerMimicubeHelmet(this, renderManagerIn));
         this.addLayer(new LayerMimicubeHeldItem(this));
         this.addLayer(new LayerMimicubeTexture(this));
     }
 
-    protected void scale(EntityMimicube entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+    }
 
-    public ResourceLocation getTextureLocation(EntityMimicube entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }

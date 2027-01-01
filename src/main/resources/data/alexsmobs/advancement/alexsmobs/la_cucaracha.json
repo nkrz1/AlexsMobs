@@ -2,10 +2,10 @@
   "display": {
     "icon": {
       "id": "alexsmobs:tab_icon",
+      "nbt": "{DisplayEntityType:\"alexsmobs:cockroach\", DisplayMobFlags:99}",
       "components": {
-        "minecraft:custom_data": {
-          "DisplayEntityType": "alexsmobs:cockroach",
-          "DisplayMobFlags": 99
+        "alexsmobs:tab_icon_display": {
+          "display_entity_type": "alexsmobs:cockroach"
         }
       }
     },
@@ -23,10 +23,16 @@
       "trigger": "minecraft:player_interacted_with_entity",
       "conditions": {
         "item": {
-          "items": ["alexsmobs:maraca"]
+          "items": [
+            "alexsmobs:maraca"
+          ]
         },
         "entity": {
-          "type": "alexsmobs:cockroach"
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "alexsmobs:cockroach"
+          }
         }
       }
     }

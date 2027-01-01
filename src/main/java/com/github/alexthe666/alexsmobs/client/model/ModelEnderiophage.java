@@ -13,7 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-public class ModelEnderiophage extends AdvancedEntityModel<EntityEnderiophage> {
+public class ModelEnderiophage extends AlexAdvancedEntityModel<EntityEnderiophage> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox mouth;
@@ -226,6 +226,7 @@ public class ModelEnderiophage extends AdvancedEntityModel<EntityEnderiophage> {
         }
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
         root.render(matrixStack, buffer, packedLight, packedOverlay);

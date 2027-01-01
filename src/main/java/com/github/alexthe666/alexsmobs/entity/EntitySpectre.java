@@ -6,6 +6,7 @@ import com.github.alexthe666.alexsmobs.item.AMItemRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMSoundRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -24,7 +25,6 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 import java.util.EnumSet;
 
-public class EntitySpectre extends Animal implements FlyingAnimal {
+public class EntitySpectre extends Animal {
 
     private static final EntityDataAccessor<Integer> CARDINAL_ORDINAL = SynchedEntityData.defineId(EntitySpectre.class, EntityDataSerializers.INT);
     public float birdPitch = 0;
@@ -54,11 +54,11 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
     }
 
 
-    public boolean checkSpawnRules(LevelAccessor worldIn, MobSpawnType spawnReasonIn) {
+    public boolean checkSpawnRules(LevelAccessor worldIn, EntitySpawnReason spawnReasonIn) {
         return AMEntityRegistry.rollSpawn(AMConfig.spectreSpawnRolls, this.getRandom(), spawnReasonIn);
     }
 
-    public static boolean canSpectreSpawn(EntityType<? extends Animal> animal, LevelAccessor worldIn, MobSpawnType reason, BlockPos pos, RandomSource random) {
+    public static boolean canSpectreSpawn(EntityType<? extends Animal> animal, LevelAccessor worldIn, EntitySpawnReason reason, BlockPos pos, RandomSource random) {
         BlockState blockstate = worldIn.getBlockState(pos.below());
         return true;
     }
@@ -85,6 +85,11 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
         builder.define(CARDINAL_ORDINAL, Integer.valueOf(Direction.NORTH.get3DDataValue()));
     }
 
+    @Override
+    public boolean isFood(net.minecraft.world.item.ItemStack stack) {
+        return false;
+    }
+
     public int getCardinalInt() {
         return this.entityData.get(CARDINAL_ORDINAL);
     }
@@ -101,23 +106,18 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
         setCardinalInt(dir.get3DDataValue());
     }
 
-    @Override
-    public boolean isFood(ItemStack stack) {
-        return false;
-    }
-
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new TemptHeartGoal(this, 1.0D, Ingredient.of(AMItemRegistry.SOUL_HEART.get()), false));
         this.goalSelector.addGoal(2, new FlyGoal(this));
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return !source.is(DamageTypes.MAGIC) && !source.is(DamageTypes.FELL_OUT_OF_WORLD) && !source.isCreativePlayer() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || super.isInvulnerableTo(source);
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        return !source.is(DamageTypes.MAGIC) && !source.is(DamageTypes.FELL_OUT_OF_WORLD) && !source.isCreativePlayer() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || super.isInvulnerableTo(level, source);
     }
 
     @Nullable
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason, @Nullable SpawnGroupData spawnDataIn) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason, @Nullable SpawnGroupData spawnDataIn) {
         this.setXRot(0.0F);
         this.randomizeDirection();
         return super.finalizeSpawn(worldIn, difficultyIn, reason, spawnDataIn);
@@ -139,17 +139,44 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
     protected void checkFallDamage(double y, boolean onGroundIn, BlockState state, BlockPos pos) {
     }
 
+    private boolean isLeashedToEntity() {
+        Entity holder = this.getLeashHolder();
+        return holder != null && !(holder instanceof LeashFenceKnotEntity);
+    }
+
+    private void updateFacingFromVelocity() {
+        Vec3 motion = this.getDeltaMovement();
+        if (motion.lengthSqr() > 1.0E-4D) {
+            this.setYRot(-((float) Mth.atan2(motion.x, motion.z)) * Mth.RAD_TO_DEG);
+            this.yBodyRot = this.getYRot();
+        }
+        this.birdPitch = (float) -((float) motion.y * 0.5F * (double) Mth.RAD_TO_DEG);
+    }
+
+    private void updateFacingTowardHolder(Entity holder) {
+        double dx = holder.getX() - this.getX();
+        double dz = holder.getZ() - this.getZ();
+        if (dx * dx + dz * dz > 1.0E-4D) {
+            float targetYaw = (float) (Mth.atan2(dx, dz) * Mth.RAD_TO_DEG);
+            this.setYRot(Mth.approachDegrees(this.getYRot(), targetYaw, 12.0F));
+            this.yBodyRot = this.getYRot();
+        }
+        double dy = holder.getEyeY() - this.getEyeY();
+        float horizDist = Mth.sqrt((float) (dx * dx + dz * dz));
+        float targetPitch = (float) (-(Mth.atan2(dy, horizDist) * Mth.RAD_TO_DEG) * 0.5F);
+        this.birdPitch = Mth.lerp(0.25F, this.birdPitch, targetPitch);
+    }
+
     public void tick() {
         super.tick();
-        Vec3 vector3d1 = this.getDeltaMovement();
-        this.setYRot( -((float) Mth.atan2(vector3d1.x, vector3d1.z)) * Mth.RAD_TO_DEG);
-        this.yBodyRot = this.getYRot();
-
         prevBirdPitch = this.birdPitch;
         noPhysics = true;
-        this.birdPitch = (float) -((float) this.getDeltaMovement().y * 0.5F * (double) Mth.RAD_TO_DEG);
-        if (this.getLeashHolder() != null && !(this.getLeashHolder() instanceof LeashFenceKnotEntity)) {
+
+        if (this.isLeashedToEntity()) {
             Entity entity = this.getLeashHolder();
+            this.getNavigation().stop();
+            this.tickLeashedMovement();
+
             float f = this.distanceTo(entity);
             if (f > 10) {
                 final double d0 = (this.getX() - entity.getX()) / (double) f;
@@ -162,20 +189,28 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
                 entity.setDeltaMovement(entity.getDeltaMovement().multiply(1, 0.7F, 1));
             }
             if (entity.isShiftKeyDown()) {
-                this.dropLeash(true, true);
+                this.dropLeash();
             }
-            // Custom leash handling for spectre (from tickLeash replacement)
-            if (!this.level().isClientSide) {
-                if (f > 30) {
-                    double dx = (this.getLeashHolder().getX() - this.getX()) / (double) f;
-                    double dy = (this.getLeashHolder().getY() - this.getY()) / (double) f;
-                    double dz = (this.getLeashHolder().getZ() - this.getZ()) / (double) f;
-                    this.setDeltaMovement(this.getDeltaMovement().add(Math.copySign(dx * dx * 0.4D, dx), Math.copySign(dy * dy * 0.4D, dy), Math.copySign(dz * dz * 0.4D, dz)));
-                }
-                if (!this.isAlive() || !this.getLeashHolder().isAlive()) {
-                    this.dropLeash(true, true);
-                }
-            }
+            this.updateFacingTowardHolder(entity);
+        } else {
+            this.updateFacingFromVelocity();
+        }
+    }
+
+    private void tickLeashedMovement() {
+        Entity holder = this.getLeashHolder();
+        if (holder == null || holder.isPassenger()) {
+            return;
+        }
+        float f = this.distanceTo(holder);
+        if (f > 30) {
+            double dx = (holder.getX() - this.getX()) / (double) f;
+            double dy = (holder.getY() - this.getY()) / (double) f;
+            double dz = (holder.getZ() - this.getZ()) / (double) f;
+            this.setDeltaMovement(this.getDeltaMovement().add(Math.copySign(dx * dx * 0.4D, dx), Math.copySign(dy * dy * 0.4D, dy), Math.copySign(dz * dz * 0.4D, dz)));
+        }
+        if (!this.isAlive() || !holder.isAlive()) {
+            this.dropLeash();
         }
     }
 
@@ -189,7 +224,6 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
         this.setCardinalInt(2 + random.nextInt(3));
     }
 
-    @Override
     public boolean isFlying() {
         return true;
     }
@@ -203,6 +237,9 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
         }
 
         public void tick() {
+            if (parentEntity.isLeashedToEntity()) {
+                return;
+            }
             if (this.operation == MoveControl.Operation.MOVE_TO) {
                 Vec3 vector3d = new Vec3(this.wantedX - parentEntity.getX(), this.wantedY - parentEntity.getY(), this.wantedZ - parentEntity.getZ());
                 double d5 = vector3d.length();
@@ -253,7 +290,7 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
         }
 
         public boolean canUse() {
-            if (parentEntity.lurePos != null) {
+            if (parentEntity.lurePos != null || parentEntity.isLeashedToEntity()) {
                 return false;
             }
             MoveControl movementcontroller = this.parentEntity.getMoveControl();
@@ -270,7 +307,7 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
         }
 
         public boolean canContinueToUse() {
-            return parentEntity.lurePos == null;
+            return parentEntity.lurePos == null && !parentEntity.isLeashedToEntity();
         }
 
         public void stop() {
@@ -364,7 +401,10 @@ public class EntitySpectre extends Animal implements FlyingAnimal {
                 --this.delayTemptCounter;
                 return false;
             } else {
-                this.closestPlayer = this.creature.level().getNearestPlayer(ENTITY_PREDICATE, this.creature);
+                if (!(this.creature.level() instanceof ServerLevel serverLevel)) {
+                    return false;
+                }
+                this.closestPlayer = serverLevel.getNearestPlayer(this.ENTITY_PREDICATE, this.creature);
                 if (this.closestPlayer == null || this.creature.getLeashHolder() == closestPlayer) {
                     return false;
                 } else {

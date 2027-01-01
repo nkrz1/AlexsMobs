@@ -8,7 +8,7 @@ import com.google.common.collect.ImmutableList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 
-public class ModelEndPirateAnchor extends AdvancedEntityModel<Entity> {
+public class ModelEndPirateAnchor extends AlexAdvancedEntityModel<Entity> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox anchor;
     private final AdvancedModelBox chain_start;

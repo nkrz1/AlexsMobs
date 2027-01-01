@@ -12,7 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 
-public class ModelMysteriousWorm extends AdvancedEntityModel<Entity> {
+public class ModelMysteriousWorm extends AlexAdvancedEntityModel<Entity> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox head;
     private final AdvancedModelBox body1;
@@ -64,6 +64,7 @@ public class ModelMysteriousWorm extends AdvancedEntityModel<Entity> {
         this.resetToDefaultPose();
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
         root.render(matrixStack, buffer, packedLight, packedOverlay);
@@ -77,7 +78,7 @@ public class ModelMysteriousWorm extends AdvancedEntityModel<Entity> {
 
     public void animateStack(ItemStack itemStackIn) {
         this.resetToDefaultPose();
-        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float tick = Minecraft.getInstance().player == null ? 0 : partialTick + Minecraft.getInstance().player.tickCount;
         if(Minecraft.getInstance().isPaused()){
             tick = AMItemstackRenderer.ticksExisted;

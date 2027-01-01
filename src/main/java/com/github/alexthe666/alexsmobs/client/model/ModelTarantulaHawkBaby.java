@@ -8,7 +8,7 @@ import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-public class ModelTarantulaHawkBaby extends AdvancedEntityModel<EntityTarantulaHawk> {
+public class ModelTarantulaHawkBaby extends AlexAdvancedEntityModel<EntityTarantulaHawk> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox head;
@@ -56,6 +56,7 @@ public class ModelTarantulaHawkBaby extends AdvancedEntityModel<EntityTarantulaH
         return ImmutableList.of(root, body, head);
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
         root.render(matrixStack, buffer, packedLight, packedOverlay);

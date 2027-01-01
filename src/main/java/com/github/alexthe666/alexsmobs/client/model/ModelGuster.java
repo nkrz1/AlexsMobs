@@ -10,7 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.util.Mth;
 
-public class ModelGuster extends AdvancedEntityModel<EntityGuster> {
+public class ModelGuster extends AlexAdvancedEntityModel<EntityGuster> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox tornado;
     private final AdvancedModelBox tornado2;
@@ -146,6 +146,7 @@ public class ModelGuster extends AdvancedEntityModel<EntityGuster> {
         this.eye_left.showModel = true;
         this.eye_right.showModel = true;
     }
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
         root.render(matrixStack, buffer, packedLight, packedOverlay);

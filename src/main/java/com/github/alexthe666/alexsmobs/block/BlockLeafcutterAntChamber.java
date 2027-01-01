@@ -1,5 +1,6 @@
 package com.github.alexthe666.alexsmobs.block;
 
+
 import com.github.alexthe666.alexsmobs.entity.EntityLeafcutterAnt;
 import com.github.alexthe666.alexsmobs.item.AMItemRegistry;
 import com.github.alexthe666.alexsmobs.misc.AMPointOfInterestRegistry;
@@ -10,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.player.Player;
@@ -30,19 +32,23 @@ import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
 import java.util.List;
+
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class BlockLeafcutterAntChamber extends Block {
     public static final IntegerProperty FUNGUS = IntegerProperty.create("fungus", 0, 5);
 
-    public BlockLeafcutterAntChamber() {
-        super(BlockBehaviour.Properties.of().mapColor(MapColor.DIRT).sound(SoundType.GRAVEL).strength(1.3F).randomTicks());
+    public static BlockBehaviour.Properties defaultProperties() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.DIRT).sound(SoundType.GRAVEL).strength(1.3F).randomTicks();
+    }
+
+    public BlockLeafcutterAntChamber(BlockBehaviour.Properties props) {
+        super(props);
         this.registerDefaultState(this.stateDefinition.any().setValue(FUNGUS, 0));
     }
 
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level worldIn, BlockPos pos, Player player, BlockHitResult hit) {
+    public InteractionResult use(BlockState state, Level worldIn, BlockPos pos, Player player, InteractionHand handIn, BlockHitResult hit) {
         int fungalLevel = state.getValue(FUNGUS);
         if (fungalLevel == 5) {
             boolean shroomlight = false;
@@ -55,9 +61,9 @@ public class BlockLeafcutterAntChamber extends Block {
                 this.angerNearbyAnts(worldIn, pos);
             }
             worldIn.setBlockAndUpdate(pos, state.setValue(FUNGUS, 0));
-            if(!worldIn.isClientSide){
-                if(worldIn.random.nextInt(2) == 0){
-                    Direction dir = Direction.getRandom(worldIn.random);
+            if(!worldIn.isClientSide()){
+                if(worldIn.getRandom().nextInt(2) == 0){
+                    Direction dir = Direction.getRandom(worldIn.getRandom());
                     if(worldIn.getBlockState(pos.above()).getBlock() == AMBlockRegistry.LEAFCUTTER_ANTHILL.get()){
                         dir = Direction.DOWN;
                     }
@@ -70,7 +76,7 @@ public class BlockLeafcutterAntChamber extends Block {
             }
             return InteractionResult.SUCCESS;
         }
-        return InteractionResult.PASS;
+        return InteractionResult.FAIL;
     }
 
     public void randomTick(BlockState state, ServerLevel worldIn, BlockPos pos, RandomSource random) {
@@ -81,7 +87,7 @@ public class BlockLeafcutterAntChamber extends Block {
         }
     }
 
-    public void playerDestroy(Level worldIn, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity te, ItemStack stack) {
+    public void playerDestroy(net.minecraft.server.level.ServerLevel worldIn, net.minecraft.server.level.ServerPlayer player, BlockPos pos, BlockState state, @Nullable BlockEntity te, ItemStack stack) {
         super.playerDestroy(worldIn, player, pos, state, te, stack);
         this.angerNearbyAnts(worldIn, pos);
     }
@@ -92,7 +98,7 @@ public class BlockLeafcutterAntChamber extends Block {
         List<Player> list1 = world.getEntitiesOfClass(Player.class, (new AABB(pos)).inflate(20D, 6.0D, 20D));
         if (list1.isEmpty()) return; //Forge: Prevent Error when no players are around.
         int i = list1.size();
-        player = list1.get(world.random.nextInt(i));
+        player = list1.get(world.getRandom().nextInt(i));
         if (!list.isEmpty()) {
             for (EntityLeafcutterAnt beeentity : list) {
                 if (beeentity.getTarget() == null) {
@@ -100,7 +106,7 @@ public class BlockLeafcutterAntChamber extends Block {
                 }
             }
         }
-        if(!world.isClientSide){
+        if(!world.isClientSide()){
             PoiManager pointofinterestmanager = ((ServerLevel) world).getPoiManager();
             Stream<BlockPos> stream = pointofinterestmanager.findAll((poiTypeHolder -> poiTypeHolder.is(AMPointOfInterestRegistry.LEAFCUTTER_ANT_HILL.getKey())), Predicates.alwaysTrue(), pos, 50, PoiManager.Occupancy.ANY);
             List<BlockPos> listOfHives = stream.collect(Collectors.toList());
