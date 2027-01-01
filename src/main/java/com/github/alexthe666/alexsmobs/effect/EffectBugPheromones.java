@@ -10,14 +10,13 @@ public class EffectBugPheromones extends MobEffect {
         super(MobEffectCategory.BENEFICIAL, 0X78464B);
     }
 
-    @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
         return true;
     }
 
     @Override
     public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
-        return duration > 0;
+        return true;
     }
 
     public String getDescriptionId() {

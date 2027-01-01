@@ -10,7 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.util.Mth;
 
-public class ModelBananaSlug extends AdvancedEntityModel<EntityBananaSlug> {
+public class ModelBananaSlug extends AlexAdvancedEntityModel<EntityBananaSlug> {
 
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
@@ -96,20 +96,19 @@ public class ModelBananaSlug extends AdvancedEntityModel<EntityBananaSlug> {
         goo.setScale(1, 0, (1 + limbSwingAmount));
     }
 
+    @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
         if (this.young) {
             matrixStackIn.pushPose();
             matrixStackIn.scale(0.65F, 0.65F, 0.65F);
             matrixStackIn.translate(0.0D, 0.8D, 0.125D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
         } else {
             matrixStackIn.pushPose();
-            parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
-            });
+            parts().forEach(part -> part.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color));
             matrixStackIn.popPose();
         }
 

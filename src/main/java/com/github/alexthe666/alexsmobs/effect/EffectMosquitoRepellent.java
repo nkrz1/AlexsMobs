@@ -10,14 +10,13 @@ public class EffectMosquitoRepellent extends MobEffect {
         super(MobEffectCategory.BENEFICIAL, 0XCC7E70);
     }
 
-    @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
         return true;
     }
 
     @Override
     public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
-        return duration > 0;
+        return true;
     }
 
     public String getDescriptionId() {

@@ -1,47 +1,57 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelWarpedMosco;
 import com.github.alexthe666.alexsmobs.entity.EntityWarpedMosco;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
-public class RenderWarpedMosco extends MobRenderer<EntityWarpedMosco, ModelWarpedMosco> {
-    private static final ResourceLocation TEXTURE = ResourceLocation
-            .parse("alexsmobs:textures/entity/warped_mosco.png");
-    private static final ResourceLocation TEXTURE_EYES = ResourceLocation
-            .parse("alexsmobs:textures/entity/warped_mosco_glow.png");
+public class RenderWarpedMosco extends MobRenderer<EntityWarpedMosco, LivingEntityRenderState, CitadelEntityModelBridge<EntityWarpedMosco>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/warped_mosco.png");
+    private static final Identifier TEXTURE_EYES = Identifier.parse("alexsmobs:textures/entity/warped_mosco_glow.png");
 
     public RenderWarpedMosco(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelWarpedMosco(), 1F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelWarpedMosco()), 1F);
         this.addLayer(new WarpedMoscoGlowLayer(this));
     }
 
-    public ResourceLocation getTextureLocation(EntityWarpedMosco entity) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
+    }
+
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 
-    static class WarpedMoscoGlowLayer extends RenderLayer<EntityWarpedMosco, ModelWarpedMosco> {
+    static class WarpedMoscoGlowLayer extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityWarpedMosco>> {
 
         public WarpedMoscoGlowLayer(RenderWarpedMosco p_i50928_1_) {
             super(p_i50928_1_);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn,
-                EntityWarpedMosco entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks,
-                float ageInTicks, float netHeadYaw, float headPitch) {
-            VertexConsumer ivertexbuilder = bufferIn.getBuffer(AMRenderTypes.getEyesFlickering(TEXTURE_EYES, 0));
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntityWarpedMosco entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntityWarpedMosco w ? w : null;
+            if (entitylivingbaseIn == null) {
+                return;
+            }
+            float ageInTicks = state.ageInTicks;
             float alpha = 0.5F + (Mth.cos(ageInTicks * 0.2F) + 1F) * 0.2F;
-            this.getParentModel().renderToBuffer(matrixStackIn, ivertexbuilder, 240,
-                    LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0.0F),
-                    AMColorUtil.packColor(0.5F, 1.0F, 1.0F, alpha));
-
+            this.getParentModel().setupAnim(state);
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+            int packedColor = AMColorUtil.packColor(0.5F, 1.0F, 1.0F, alpha);
+            collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.getEyesFlickering(TEXTURE_EYES, 0), (pose, ivertexbuilder) ->
+                this.getParentModel().renderCitadelToBuffer(pose, ivertexbuilder, 240, overlay, packedColor)
+            );
         }
     }
 }

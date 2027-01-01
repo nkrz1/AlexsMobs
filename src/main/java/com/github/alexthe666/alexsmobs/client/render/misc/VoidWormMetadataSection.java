@@ -1,36 +1,22 @@
 package com.github.alexthe666.alexsmobs.client.render.misc;
 
-import com.google.gson.JsonObject;
-import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
-import net.minecraft.util.GsonHelper;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.server.packs.metadata.MetadataSectionType;
 
-public class VoidWormMetadataSection {
-    public static final VoidWormMetadataSection.Serializer SERIALIZER = new VoidWormMetadataSection.Serializer();
-    private final boolean hasEndPortalTexture;
+/**
+ * Texture {@code .mcmeta} section {@code void_worm} (boolean {@code end_portal_texture}).
+ */
+public record VoidWormMetadataSection(boolean endPortalTexture) {
 
-    public VoidWormMetadataSection(){
-        this.hasEndPortalTexture = false;
-    }
+    public static final Codec<VoidWormMetadataSection> CODEC = RecordCodecBuilder.create(
+            instance -> instance.group(
+                            Codec.BOOL.fieldOf("end_portal_texture").forGetter(VoidWormMetadataSection::endPortalTexture))
+                    .apply(instance, VoidWormMetadataSection::new));
 
-    public VoidWormMetadataSection(boolean hasEndPortalTexture) {
-        this.hasEndPortalTexture = hasEndPortalTexture;
-    }
+    public static final MetadataSectionType<VoidWormMetadataSection> TYPE = new MetadataSectionType<>("void_worm", CODEC);
 
     public boolean isEndPortalTexture() {
-        return this.hasEndPortalTexture;
+        return this.endPortalTexture;
     }
-
-    private static class Serializer  implements MetadataSectionSerializer<VoidWormMetadataSection> {
-        private Serializer() {
-        }
-
-        public VoidWormMetadataSection fromJson(JsonObject json) {
-            return new VoidWormMetadataSection(GsonHelper.getAsBoolean(json, "end_portal_texture"));
-        }
-
-        public String getMetadataSectionName() {
-            return "void_worm";
-        }
-    }
-
 }

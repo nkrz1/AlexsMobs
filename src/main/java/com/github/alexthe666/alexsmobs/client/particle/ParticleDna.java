@@ -1,12 +1,14 @@
 package com.github.alexthe666.alexsmobs.client.particle;
 
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.*;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SimpleAnimatedParticle;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-
+import net.minecraft.util.RandomSource;
 public class ParticleDna extends SimpleAnimatedParticle {
 
     private ParticleDna(ClientLevel world, double x, double y, double z, double motionX, double motionY, double motionZ, SpriteSet sprites) {
@@ -24,11 +26,12 @@ public class ParticleDna extends SimpleAnimatedParticle {
         setColor(lvt_18_1_, lvt_19_1_, lvt_20_1_);
         this.setSpriteFromAge(sprites);
         this.alpha = 0F;
-        roll = (float) (Math.PI * 0.5F * random.nextFloat());
+        roll = (float) (Math.PI * 0.5F * this.random.nextFloat());
     }
 
-    public int getLightColor(float p_189214_1_) {
-        int lvt_2_1_ = super.getLightColor(p_189214_1_);
+    @Override
+    public int getLightCoords(float partialTick) {
+        int lvt_2_1_ = super.getLightCoords(partialTick);
         int lvt_4_1_ = lvt_2_1_ >> 16 & 255;
         return 240 | lvt_4_1_ << 16;
     }
@@ -46,15 +49,13 @@ public class ParticleDna extends SimpleAnimatedParticle {
         }
         this.alpha = subAlpha;
         this.setSpriteFromAge(this.sprites);
-        this.roll += (float)Math.random() * (Mth.PI * 0.3F * alpha);
+        this.roll += (float)this.random.nextDouble() * (Mth.PI * 0.3F * alpha);
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    public SingleQuadParticle.Layer getLayer() {
+        return SingleQuadParticle.Layer.TRANSLUCENT;
     }
-
-    @OnlyIn(Dist.CLIENT)
     public static class Factory implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet spriteSet;
 
@@ -62,7 +63,8 @@ public class ParticleDna extends SimpleAnimatedParticle {
             this.spriteSet = spriteSet;
         }
 
-        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        @Override
+        public Particle createParticle(SimpleParticleType typeIn, ClientLevel worldIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, RandomSource random) {
             ParticleDna p = new ParticleDna(worldIn, x, y, z, xSpeed, ySpeed, zSpeed, spriteSet);
             return p;
         }

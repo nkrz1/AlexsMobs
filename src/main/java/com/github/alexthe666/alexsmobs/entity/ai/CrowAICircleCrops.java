@@ -7,10 +7,12 @@ import com.github.alexthe666.alexsmobs.misc.AMBlockPos;
 import com.github.alexthe666.alexsmobs.misc.AMTagRegistry;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.goal.MoveToBlockGoal;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.phys.BlockHitResult;
@@ -109,7 +111,7 @@ public class CrowAICircleCrops extends MoveToBlockGoal {
         double extraX = circleDistance * Mth.sin((angle));
         double extraZ = circleDistance * Mth.cos(angle);
         BlockPos pos = AMBlockPos.fromCoords(target.getX() + 0.5F + extraX, target.getY() + 1 + yLevel, target.getZ() + 0.5F + extraZ);
-        if (crow.level().isEmptyBlock(pos)) {
+        if (isBlockReadable(crow.level(), pos) && crow.level().isEmptyBlock(pos)) {
             return pos;
         }
         return null;
@@ -124,13 +126,13 @@ public class CrowAICircleCrops extends MoveToBlockGoal {
     }
 
     private void destroyCrop() {
-        if(!canSeeBlock(blockPos)){
+        if(!isBlockReadable(crow.level(), blockPos) || !canSeeBlock(blockPos)){
             stop();
             tryTicks = 1200;
             return;
         }
         if(crow.level().getBlockState(blockPos).getBlock() instanceof CropBlock){
-            if(crow.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)){
+            if(crow.level().getServer().getGameRules().get(GameRules.MOB_GRIEFING)){
                 CropBlock block = (CropBlock)crow.level().getBlockState(blockPos).getBlock();
                 int cropAge = block.getAge(crow.level().getBlockState(blockPos));
                 if(cropAge > 0){
@@ -140,7 +142,7 @@ public class CrowAICircleCrops extends MoveToBlockGoal {
                 }
             }
         }else{
-            if(crow.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            if(crow.level().getServer().getGameRules().get(GameRules.MOB_GRIEFING)) {
                 crow.level().destroyBlock(blockPos, true);
             }
         }
@@ -150,14 +152,28 @@ public class CrowAICircleCrops extends MoveToBlockGoal {
 
 
     private boolean canSeeBlock(BlockPos destinationBlock) {
+        if (!isBlockReadable(crow.level(), destinationBlock)) {
+            return false;
+        }
         final Vec3 Vector3d = new Vec3(crow.getX(), crow.getEyeY(), crow.getZ());
         final Vec3 blockVec = net.minecraft.world.phys.Vec3.atCenterOf(destinationBlock);
         final BlockHitResult result = crow.level().clip(new ClipContext(Vector3d, blockVec, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, crow));
         return result.getBlockPos().equals(destinationBlock);
     }
 
+    /**
+     * {@code getBlockState} on a server waits for an in-progress or missing FULL chunk.
+     * Crop searches run every tick, so that wait stalls the server while the crow explores.
+     */
+    private static boolean isBlockReadable(LevelReader world, BlockPos pos) {
+        if (world instanceof ServerLevel serverLevel) {
+            return serverLevel.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) != null;
+        }
+        return world.hasChunkAt(pos);
+    }
+
     @Override
     protected boolean isValidTarget(LevelReader worldIn, BlockPos pos) {
-        return worldIn.getBlockState(pos).is(AMTagRegistry.CROW_FOODBLOCKS);
+        return isBlockReadable(worldIn, pos) && worldIn.getBlockState(pos).is(AMTagRegistry.CROW_FOODBLOCKS);
     }
 }

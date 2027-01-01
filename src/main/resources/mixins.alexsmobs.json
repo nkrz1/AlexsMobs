@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.github.alexthe666.alexsmobs.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "EntityMixin"
+  ],
+  "client": [
+    "client.CitadelItemstackDrawSpriteQuadMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

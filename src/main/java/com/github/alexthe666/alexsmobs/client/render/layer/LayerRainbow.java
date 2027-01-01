@@ -1,48 +1,58 @@
 package com.github.alexthe666.alexsmobs.client.render.layer;
 
-import com.github.alexthe666.alexsmobs.client.render.AMColorUtil;
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.render.AMRenderTypes;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
 import com.github.alexthe666.alexsmobs.entity.util.RainbowUtil;
 import com.github.alexthe666.alexsmobs.item.ItemRainbowJelly;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
-public class LayerRainbow extends RenderLayer {
+public class LayerRainbow<S extends LivingEntityRenderState, M extends EntityModel<? super S>> extends RenderLayer<S, M> {
 
-    private final RenderLayerParent parent;
-
-    public LayerRainbow(RenderLayerParent parent) {
+    public LayerRainbow(RenderLayerParent<S, M> parent) {
         super(parent);
-        this.parent = parent;
     }
 
     @Override
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, Entity entity,
-            float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw,
-            float headPitch) {
-        int i = RainbowUtil.getRainbowType((LivingEntity) entity);
-        if (entity instanceof LivingEntity && i > 0) {
-            ItemRainbowJelly.RainbowType rainbowType = ItemRainbowJelly.RainbowType.values()[Mth.clamp(i - 1, 0,
-                    ItemRainbowJelly.RainbowType.values().length - 1)];
-            VertexConsumer ivertexbuilder = bufferIn.getBuffer(getRenderType(rainbowType));
-            float alpha = 0.5F;
-            matrixStackIn.pushPose();
-            this.getParentModel().renderToBuffer(matrixStackIn, ivertexbuilder, packedLightIn,
-                    LivingEntityRenderer.getOverlayCoords((LivingEntity) entity, 0),
-                    AMColorUtil.packColor(1, 1, 1, alpha));
-            matrixStackIn.popPose();
+    public void submit(PoseStack matrixStackIn, SubmitNodeCollector bufferIn, int packedLightIn, S renderState, float netHeadYaw, float headPitch) {
+        LivingEntity entity = AlexsMobsClientKeys.getLiving(renderState);
+        if (entity == null) {
+            return;
+        }
+        int i = RainbowUtil.getRainbowType(entity);
+        if (i > 0) {
+            ItemRainbowJelly.RainbowType rainbowType = ItemRainbowJelly.RainbowType.values()[Mth.clamp(i - 1, 0, ItemRainbowJelly.RainbowType.values().length - 1)];
+            if (this.getParentModel() instanceof CitadelEntityModelBridge<?> citadel) {
+                citadel.setupAnim(renderState);
+                bufferIn.submitCustomGeometry(matrixStackIn, getRenderType(rainbowType), (pose, consumer) ->
+                        citadel.renderCitadelToBuffer(pose, consumer, packedLightIn, OverlayTexture.NO_OVERLAY, -1));
+            } else {
+                // 8-arg submitModel treats the 7th int as outlineColor. Passing -1 there draws a solid
+                // white silhouette. Match EnergySwirlLayer: tint, sprite, outline, crumbling.
+                bufferIn.order(1).submitModel(
+                        this.getParentModel(),
+                        renderState,
+                        matrixStackIn,
+                        getRenderType(rainbowType),
+                        packedLightIn,
+                        OverlayTexture.NO_OVERLAY,
+                        -1,
+                        null,
+                        0,
+                        null);
+            }
         }
     }
 
-    private RenderType getRenderType(ItemRainbowJelly.RainbowType rainbowType) {
+    private static net.minecraft.client.renderer.rendertype.RenderType getRenderType(ItemRainbowJelly.RainbowType rainbowType) {
         return switch (rainbowType) {
             case TRANS -> AMRenderTypes.TRANS_GLINT;
             case NONBI -> AMRenderTypes.NONBI_GLINT;

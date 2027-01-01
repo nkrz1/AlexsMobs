@@ -5,20 +5,27 @@ import com.github.alexthe666.alexsmobs.entity.EntityHammerheadShark;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderHammerheadShark extends MobRenderer<EntityHammerheadShark, ModelHammerheadShark> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/hammerhead_shark.png");
+public class RenderHammerheadShark extends MobRenderer<EntityHammerheadShark, LivingEntityRenderState, CitadelEntityModelBridge<EntityHammerheadShark>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/hammerhead_shark.png");
 
     public RenderHammerheadShark(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelHammerheadShark(), 0.8F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelHammerheadShark()), 0.8F);
     }
 
-    protected void scale(EntityHammerheadShark entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+    }
 
-    public ResourceLocation getTextureLocation(EntityHammerheadShark entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }

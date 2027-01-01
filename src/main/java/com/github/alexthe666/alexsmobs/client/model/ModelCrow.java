@@ -10,7 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 
-public class ModelCrow extends AdvancedEntityModel<EntityCrow> {
+public class ModelCrow extends AlexAdvancedEntityModel<EntityCrow> {
 	public final AdvancedModelBox root;
 	public final AdvancedModelBox body;
 	public final AdvancedModelBox leg_left;
@@ -92,7 +92,7 @@ public class ModelCrow extends AdvancedEntityModel<EntityCrow> {
 		float walkDegree = 0.78F;
 		float idleSpeed = 0.1F;
 		float idleDegree = 0.1F;
-		float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
 		float flyProgress = entity.prevFlyProgress + (entity.flyProgress - entity.prevFlyProgress) * partialTick;
 		float sitProgress = entity.prevSitProgress + (entity.sitProgress - entity.prevSitProgress) * partialTick;
 		float runProgress = Math.max(0, (limbSwingAmount * 5F) - flyProgress);
@@ -138,8 +138,9 @@ public class ModelCrow extends AdvancedEntityModel<EntityCrow> {
 
 	}
 
-	@Override
-	public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
+	// @Override removed - signature changed in 1.21
+    @Override
+    public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer buffer, int packedLight, int packedOverlay, int color){
 		if (this.young) {
 			float f = 1.45F;
 			head.setScale(f, f, f);
@@ -148,7 +149,7 @@ public class ModelCrow extends AdvancedEntityModel<EntityCrow> {
 			matrixStackIn.scale(0.5F, 0.5F, 0.5F);
 			matrixStackIn.translate(0.0D, 1.5D, 0D);
 			parts().forEach((p_228292_8_) -> {
-				p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+				p_228292_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
 			});
 			matrixStackIn.popPose();
 			this.head.setScale(0.9F, 0.9F, 0.9F);
@@ -156,7 +157,7 @@ public class ModelCrow extends AdvancedEntityModel<EntityCrow> {
 			this.head.setScale(0.9F, 0.9F, 0.9F);
 			matrixStackIn.pushPose();
 			parts().forEach((p_228290_8_) -> {
-				p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, -1);
+				p_228290_8_.render(matrixStackIn, buffer, packedLight, packedOverlay, color);
 			});
 			matrixStackIn.popPose();
 		}

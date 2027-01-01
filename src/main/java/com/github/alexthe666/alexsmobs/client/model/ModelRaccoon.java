@@ -14,7 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector4f;
 
-public class ModelRaccoon extends AdvancedEntityModel<EntityRaccoon> {
+public class ModelRaccoon extends AlexAdvancedEntityModel<EntityRaccoon> {
     public AdvancedModelBox root;
     public AdvancedModelBox body;
     public AdvancedModelBox tail;
@@ -126,7 +126,7 @@ public class ModelRaccoon extends AdvancedEntityModel<EntityRaccoon> {
     @Override
     public void setupAnim(EntityRaccoon entityRaccoon, float limbSwing, float limbSwingAmount, float ageInTicks, float v3, float v4) {
         this.animate(entityRaccoon, limbSwing, limbSwingAmount, ageInTicks, v3, v4);
-        float partialTicks = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float normalProgress = 5F;
         float walkSpeed = 1F;
         float walkDegree = 0.8F;
@@ -228,6 +228,7 @@ public class ModelRaccoon extends AdvancedEntityModel<EntityRaccoon> {
 
     }
 
+    @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
         if (this.young) {
             float f = 1.65F;

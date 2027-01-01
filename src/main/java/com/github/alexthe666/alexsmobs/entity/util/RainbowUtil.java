@@ -1,15 +1,17 @@
 package com.github.alexthe666.alexsmobs.entity.util;
 
+import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.config.AMConfig;
 import com.github.alexthe666.alexsmobs.item.ItemRainbowJelly;
 import com.github.alexthe666.alexsmobs.misc.AMSimplexNoise;
+import com.github.alexthe666.alexsmobs.network.MessageSyncEntityData;
 import com.github.alexthe666.citadel.server.entity.CitadelEntityData;
-import com.github.alexthe666.citadel.server.message.PropertiesMessage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.item.Items;
 
 import java.awt.*;
 import java.util.Locale;
@@ -20,21 +22,44 @@ public class RainbowUtil {
 
     public static void setRainbowType(LivingEntity fabulous, int type) {
         CompoundTag tag = CitadelEntityData.getOrCreateCitadelTag(fabulous);
-        tag.putInt(RAINBOW_TYPE, type);
-        CitadelEntityData.setCitadelTag(fabulous, tag);
-        if (!fabulous.level().isClientSide) {
-            PacketDistributor.sendToPlayersTrackingEntityAndSelf(fabulous, new PropertiesMessage("CitadelPatreonConfig", tag, fabulous.getId()));
+        if (type <= 0) {
+            tag.remove(RAINBOW_TYPE);
         } else {
-            PacketDistributor.sendToServer(new PropertiesMessage("CitadelPatreonConfig", tag, fabulous.getId()));
+            tag.putInt(RAINBOW_TYPE, type);
         }
+        CitadelEntityData.setCitadelTag(fabulous, tag);
+        if (!fabulous.level().isClientSide()) {
+            AlexsMobs.sendMSGToAll(new MessageSyncEntityData(fabulous.getId(), tag));
+        }
+    }
+
+    /**
+     * Clears rainbow data on {@code target} and converts one dry sponge in {@code stack} to a wet sponge.
+     * No-ops when the target is not rainbowed or the stack is not a dry sponge, so client prediction
+     * plus a later server packet cannot consume two sponges.
+     */
+    public static boolean tryWashOffRainbow(LivingEntity target, Player player, ItemStack stack) {
+        if (player == null || stack.isEmpty() || !stack.is(Items.SPONGE) || getRainbowType(target) <= 0) {
+            return false;
+        }
+        setRainbowType(target, 0);
+        if (!player.isCreative()) {
+            stack.shrink(1);
+        }
+        ItemStack wetSponge = new ItemStack(Items.WET_SPONGE);
+        if (!player.addItem(wetSponge)) {
+            player.drop(wetSponge, true);
+        }
+        return true;
+    }
+
+    public static boolean tryWashOffRainbow(Player player, ItemStack stack) {
+        return tryWashOffRainbow(player, player, stack);
     }
 
     public static int getRainbowType(LivingEntity entity) {
         CompoundTag lassoedTag = CitadelEntityData.getOrCreateCitadelTag(entity);
-        if (lassoedTag.contains(RAINBOW_TYPE)) {
-            return lassoedTag.getInt(RAINBOW_TYPE);
-        }
-        return 0;
+        return lassoedTag.getIntOr(RAINBOW_TYPE, 0);
     }
 
     public static int getRainbowTypeFromStack(ItemStack stack){

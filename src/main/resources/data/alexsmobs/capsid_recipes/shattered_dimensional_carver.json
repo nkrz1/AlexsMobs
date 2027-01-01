@@ -1,11 +1,9 @@
 {
   "ingredients": [
-    {
-      "item": "alexsmobs:dimensional_carver"
-    }
+    "alexsmobs:dimensional_carver"
   ],
   "result": {
-    "id": "alexsmobs:shattered_dimensional_carver",
+    "item": "alexsmobs:shattered_dimensional_carver",
     "count": 1
   },
   "time": 200

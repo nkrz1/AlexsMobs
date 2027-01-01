@@ -8,7 +8,7 @@ import java.util.List;
 
 public class AMMobIcons {
 
-    private static final List<Pair<EntityType, Float>> MOB_ICONS = List.<Pair<EntityType, Float>>of(
+    private static final List<Pair<EntityType<?>, Float>> MOB_ICONS = List.<Pair<EntityType<?>, Float>>of(
             new Pair<>(AMEntityRegistry.GRIZZLY_BEAR.get(), 0.6F),
             new Pair<>(AMEntityRegistry.ROADRUNNER.get(), 0.8F),
             new Pair<>(AMEntityRegistry.BONE_SERPENT.get(), 0.55F),
@@ -100,7 +100,7 @@ public class AMMobIcons {
             new Pair<>(AMEntityRegistry.TRIOPS.get(), 0.95F)
     );
 
-    public static List<Pair<EntityType, Float>> getMobIcons() {
+    public static List<Pair<EntityType<?>, Float>> getMobIcons() {
         return MOB_ICONS;
     }
 

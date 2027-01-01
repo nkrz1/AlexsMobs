@@ -7,7 +7,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 
-public class ModelBlobfish extends AdvancedEntityModel<EntityBlobfish> {
+public class ModelBlobfish extends AlexAdvancedEntityModel<EntityBlobfish> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox nose;

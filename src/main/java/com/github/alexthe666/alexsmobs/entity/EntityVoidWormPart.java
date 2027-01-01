@@ -1,11 +1,16 @@
 package com.github.alexthe666.alexsmobs.entity;
 
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.client.particle.AMParticleRegistry;
-import com.github.alexthe666.alexsmobs.message.MessageHurtMultipart;
+import com.github.alexthe666.alexsmobs.network.MessageHurtMultipart;
 import com.github.alexthe666.alexsmobs.misc.AMAdvancementTriggerRegistry;
 import com.google.common.collect.ImmutableList;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -20,13 +25,15 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.AbstractMinecart;
-import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+// NetworkHooks removed in NeoForge 1.21
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -42,8 +49,8 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
     private static final EntityDataAccessor<Float> WORM_SCALE = SynchedEntityData.defineId(EntityVoidWormPart.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> WORM_YAW = SynchedEntityData.defineId(EntityVoidWormPart.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> WORM_ANGLE = SynchedEntityData.defineId(EntityVoidWormPart.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Optional<UUID>> PARENT_UUID = SynchedEntityData.defineId(EntityVoidWormPart.class, EntityDataSerializers.OPTIONAL_UUID);
-    private static final EntityDataAccessor<Optional<UUID>> CHILD_UUID = SynchedEntityData.defineId(EntityVoidWormPart.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Optional<UUID>> PARENT_UUID = SynchedEntityData.defineId(EntityVoidWormPart.class, AMEntityRegistry.OPTIONAL_UUID_SERIALIZER.get());
+    private static final EntityDataAccessor<Optional<UUID>> CHILD_UUID = SynchedEntityData.defineId(EntityVoidWormPart.class, AMEntityRegistry.OPTIONAL_UUID_SERIALIZER.get());
     private static final EntityDataAccessor<Integer> PORTAL_TICKS = SynchedEntityData.defineId(EntityVoidWormPart.class, EntityDataSerializers.INT);
     public EntityDimensions multipartSize;
     public float prevWormAngle;
@@ -81,9 +88,7 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
         this.remove(RemovalReason.DISCARDED);
     }
 
-    public EntityDimensions getDefaultDimensions(Pose poseIn) {
-        return this.isTail() ? TAIL_SIZE.scale(getWormScaleForDimensions()) : super.getDefaultDimensions(poseIn);
-    }
+    // getDimensions is now final in 1.21, removed override
 
     public float getWormScale() {
         return entityData.get(WORM_SCALE);
@@ -93,41 +98,30 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
         this.entityData.set(WORM_SCALE, scale);
     }
 
-    @Override
-    public float getScale() {
-        // Return 1.0F to prevent double scaling in 1.21+
-        // The actual scaling is handled by RenderVoidWormBody.scale() using getWormScale()
-        return 1.0F;
-    }
-
-    public float getWormScaleForDimensions() {
+    public float getWormPartScale() {
         return getWormScale() + 0.5F;
     }
 
     @Override
-    public boolean canUsePortal(boolean allowVehicles) {
-        return false;
-    }
-
-    public boolean startRiding(Entity entityIn) {
-        if (!(entityIn instanceof AbstractMinecart || entityIn instanceof Boat)) {
-            return super.startRiding(entityIn);
+    protected boolean canRide(Entity vehicle) {
+        if (vehicle instanceof AbstractMinecart || vehicle instanceof Boat) {
+            return false;
         }
-        return false;
+        return super.canRide(vehicle);
     }
 
     @Override
-    public boolean isInvulnerableTo(DamageSource source) {
-        return source.is(DamageTypes.FALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypes.IN_WALL)  || source.is(DamageTypes.LAVA) || source.is(DamageTypeTags.IS_FIRE) || super.isInvulnerableTo(source);
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+        return source.is(DamageTypes.FALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypes.IN_WALL)  || source.is(DamageTypes.LAVA) || source.is(DamageTypeTags.IS_FIRE) || super.isInvulnerableTo(level, source);
     }
 
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput compound) {
         super.addAdditionalSaveData(compound);
         if (this.getParentId() != null) {
-            compound.putUUID("ParentUUID", this.getParentId());
+            compound.store("ParentUUID", UUIDUtil.CODEC, this.getParentId());
         }
         if (this.getChildId() != null) {
-            compound.putUUID("ChildUUID", this.getChildId());
+            compound.store("ChildUUID", UUIDUtil.CODEC, this.getChildId());
         }
         compound.putBoolean("TailPart", isTail());
         compound.putInt("BodyIndex", getBodyIndex());
@@ -138,24 +132,19 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
         compound.putFloat("PartYOffset", offsetY);
     }
 
-    public void readAdditionalSaveData(CompoundTag compound) {
+    public void readAdditionalSaveData(ValueInput compound) {
         super.readAdditionalSaveData(compound);
-        if (compound.hasUUID("ParentUUID")) {
-            this.setParentId(compound.getUUID("ParentUUID"));
-        }
-        if (compound.hasUUID("ChildUUID")) {
-            this.setChildId(compound.getUUID("ChildUUID"));
-        }
-        this.setTail(compound.getBoolean("TailPart"));
-        this.setBodyIndex(compound.getInt("BodyIndex"));
-        this.setPortalTicks(compound.getInt("PortalTicks"));
-        this.angleYaw = compound.getFloat("PartAngle");
-        this.setWormScale(compound.getFloat("WormScale"));
-        this.radius = compound.getFloat("PartRadius");
-        this.offsetY = compound.getFloat("PartYOffset");
+        compound.read("ParentUUID", UUIDUtil.CODEC).ifPresent(this::setParentId);
+        compound.read("ChildUUID", UUIDUtil.CODEC).ifPresent(this::setChildId);
+        this.setTail(compound.getBooleanOr("TailPart", false));
+        this.setBodyIndex(compound.getIntOr("BodyIndex", 0));
+        this.setPortalTicks(compound.getIntOr("PortalTicks", 0));
+        this.angleYaw = compound.getFloatOr("PartAngle", 0.0F);
+        this.setWormScale(compound.getFloatOr("WormScale", 0.0F));
+        this.radius = compound.getFloatOr("PartRadius", 0.0F);
+        this.offsetY = compound.getFloatOr("PartYOffset", 0.0F);
     }
 
-    @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(PARENT_UUID, Optional.empty());
@@ -208,6 +197,7 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
 
     @Override
     public void tick() {
+        // isInsidePortal removed in 1.21
         prevWormAngle = this.getWormAngle();
         prevWormYaw = this.entityData.get(WORM_YAW);
         this.setDeltaMovement(Vec3.ZERO);
@@ -215,7 +205,7 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
         if (this.tickCount > 3) {
             Entity parent = getParent();
             refreshDimensions();
-            if (parent != null && !this.level().isClientSide) {
+            if (parent != null && !this.level().isClientSide()) {
                 this.setNoGravity(true);
                 Vec3 parentVec = parent.position().subtract(parent.xo, parent.yo, parent.zo);
                 double restrictRadius = Mth.clamp(radius - parentVec.lengthSqr() * 0.25F, radius * 0.5F, radius);
@@ -244,14 +234,14 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
                 this.yHeadRot = this.getYRot();
                 this.yBodyRot = pitch;
                 if (parent instanceof LivingEntity) {
-                    if (!this.level().isClientSide && (((LivingEntity) parent).hurtTime > 0 || ((LivingEntity) parent).deathTime > 0)) {
-                        AlexsMobs.sendMSGToAll(new MessageHurtMultipart(this.getId(), parent.getId(), 0));
+                    if (!this.level().isClientSide() && (((LivingEntity) parent).hurtTime > 0 || ((LivingEntity) parent).deathTime > 0)) {
+                        AlexsMobs.sendMSGToAll(new MessageHurtMultipart(this.getId(), parent.getId(), 0.0F, ""));
                         this.hurtTime = ((LivingEntity) parent).hurtTime;
                         this.deathTime = ((LivingEntity) parent).deathTime;
                     }
                 }
                 this.pushEntities();
-                if (parent.isRemoved() && !this.level().isClientSide) {
+                if (parent.isRemoved() && !this.level().isClientSide()) {
                     this.remove(RemovalReason.DISCARDED);
                 }
                 if (parent instanceof EntityVoidWorm) {
@@ -259,7 +249,7 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
                 } else if (parent instanceof EntityVoidWormPart) {
                     this.setWormAngle(((EntityVoidWormPart) parent).prevWormAngle);
                 }
-            } else if (tickCount > 20 && !this.level().isClientSide) {
+            } else if (tickCount > 20 && !this.level().isClientSide()) {
                 remove(RemovalReason.DISCARDED);
             }
         }
@@ -312,7 +302,8 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
             worm.setSegmentCount(segments);
             if (this.getChild() instanceof EntityVoidWormPart) {
                 EntityVoidWormPart segment = (EntityVoidWormPart) this.getChild();
-                EntityVoidWorm worm2 = AMEntityRegistry.VOID_WORM.get().create(level());
+                ServerLevel serverLevel = (ServerLevel) this.level();
+                EntityVoidWorm worm2 = AMEntityRegistry.VOID_WORM.get().create(serverLevel, EntitySpawnReason.TRIGGERED);
                 worm2.setNoAi(worm.isNoAi());
                 worm2.setInvulnerable(worm.isInvulnerable());
                 worm2.copyPosition(this);
@@ -320,15 +311,15 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
                 worm2.setChildId(segment.getUUID());
                 worm2.setSegmentCount(segments);
                 segment.setParent(worm2);
-                if (!this.level().isClientSide) {
-                    level().addFreshEntity(worm2);
+                if (!this.level().isClientSide()) {
+                    serverLevel.addFreshEntity(worm2);
                 }
                 worm2.setSplitter(true);
                 worm2.setBaseMaxHealth(worm.getBaseMaxHealth() / 2F, true);
                 worm2.setSplitFromUuid(worm.getUUID());
                 worm2.setWormSpeed((float) Mth.clamp(worm.getWormSpeed() * 0.8, 0.4F, 1F));
                 worm2.resetWormScales();
-                if (!this.level().isClientSide) {
+                if (!this.level().isClientSide()) {
                     if (cause != null && cause.getEntity() instanceof ServerPlayer) {
                         AMAdvancementTriggerRegistry.VOID_WORM_SPLIT.get().trigger((ServerPlayer) cause.getEntity());
                     }
@@ -338,9 +329,10 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
         }
     }
 
-    public boolean isAlliedTo(Entity entityIn) {
+    @Override
+    protected boolean considersEntityAsAlly(Entity entityIn) {
         EntityVoidWorm worm = this.getWorm();
-        return super.isAlliedTo(entityIn) || worm != null && worm.isAlliedTo(entityIn);
+        return super.considersEntityAsAlly(entityIn) || worm != null && worm.isAlliedTo(entityIn);
     }
 
     public EntityVoidWorm getWorm() {
@@ -356,16 +348,16 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
 
     public Entity getChild() {
         UUID id = getChildId();
-        if (id != null && !this.level().isClientSide) {
-            return ((ServerLevel) level()).getEntity(id);
+        if (id != null && !this.level().isClientSide()) {
+            return ((ServerLevel) this.level()).getEntity(id);
         }
         return null;
     }
 
     public Entity getParent() {
         UUID id = getParentId();
-        if (id != null && !this.level().isClientSide) {
-            return ((ServerLevel) level()).getEntity(id);
+        if (id != null && !this.level().isClientSide()) {
+            return ((ServerLevel) this.level()).getEntity(id);
         }
         return null;
     }
@@ -395,6 +387,9 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
         return null;
     }
 
+    // getAddEntityPacket is no longer needed in 1.21
+    // public Packet<ClientGamePacketListener> getAddEntityPacket() {
+
     public void pushEntities() {
         List<Entity> entities = this.level().getEntities(this, this.getBoundingBox().expandTowards(0.20000000298023224D, 0.0D, 0.20000000298023224D));
         Entity parent = this.getParent();
@@ -407,7 +402,7 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
     public InteractionResult interact(Player player, InteractionHand hand) {
         Entity parent = getParent();
 
-        return parent != null ? parent.interact(player, hand) : InteractionResult.PASS;
+        return parent != null ? parent.interact(player, hand, this.position()) : InteractionResult.PASS;
     }
 
     public boolean isHurt() {
@@ -419,8 +414,8 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
     }
 
     @Override
-    public boolean hurt(DamageSource source, float damage) {
-        if (super.hurt(source, damage)) {
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (super.hurtServer(level, source, damage)) {
             EntityVoidWorm worm = this.getWorm();
             if (worm != null) {
                 worm.playHurtSoundWorm(source);
@@ -430,18 +425,15 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
         return false;
     }
 
-    @Override
     public Iterable<ItemStack> getArmorSlots() {
         return ImmutableList.of();
     }
 
-    @Override
     public ItemStack getItemBySlot(EquipmentSlot slotIn) {
         return ItemStack.EMPTY;
     }
 
-    @Override
-    public void setItemSlot(EquipmentSlot slotIn, ItemStack stack) {
+    public void setSlot(EquipmentSlot slotIn, ItemStack stack) {
 
     }
 
@@ -477,7 +469,7 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
     }
 
     public boolean shouldContinuePersisting() {
-        return this.isRemoved();
+        return true /* isAddedToWorld removed */ || this.isRemoved();
     }
 
     public float getWormYaw(float partialTicks) {
@@ -494,6 +486,12 @@ public class EntityVoidWormPart extends LivingEntity implements IHurtableMultipa
                 worm.fullyThrough = true;
             }
         }
+    }
+
+
+    @Override
+    public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
+        // Multipart entities don't hold equipment
     }
 
 }

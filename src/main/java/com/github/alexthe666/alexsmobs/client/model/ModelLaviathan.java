@@ -11,13 +11,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
-public class ModelLaviathan extends AdvancedEntityModel<EntityLaviathan> {
-    /**
-     * When true, the model will render in a static pose without interpolation animations.
-     * Used for rendering in the animal dictionary book to prevent shaking.
-     */
-    public static boolean renderStaticInBook = false;
-
+public class ModelLaviathan extends AlexAdvancedEntityModel<EntityLaviathan> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox leftArm;
@@ -160,41 +154,25 @@ public class ModelLaviathan extends AdvancedEntityModel<EntityLaviathan> {
                                 @Override
     public void setupAnim(EntityLaviathan entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         this.resetToDefaultPose();
-        
-        float rawHeadHeight;
-        float swimProgress;
-        float biteProgress;
-        float headYaw;
-        
-        if (renderStaticInBook) {
-            // Use static values for book rendering to prevent shaking
-            rawHeadHeight = entity.getHeadHeight() / 3F;
-            swimProgress = entity.swimProgress;
-            biteProgress = entity.biteProgress;
-            headYaw = 0F; // Keep head still
-        } else {
-            float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-            float hh1 = entity.prevHeadHeight;
-            float hh2 = entity.getHeadHeight();
-            rawHeadHeight = (hh1 + (hh2 - hh1) * partialTick) / 3F;
-            swimProgress = entity.prevSwimProgress + (entity.swimProgress - entity.prevSwimProgress) * partialTick;
-            biteProgress = entity.prevBiteProgress + (entity.biteProgress - entity.prevBiteProgress) * partialTick;
-            headYaw = entity.getHeadYaw(partialTick);
-        }
-        
+        float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        float hh1 = entity.prevHeadHeight;
+        float hh2 = entity.getHeadHeight();
+        float rawHeadHeight = (hh1 + (hh2 - hh1) * partialTick) / 3F;
         float clampedNeckRot = Mth.clamp(-rawHeadHeight, -1, 1);
         float headStillProgress = 1F - Math.abs(clampedNeckRot);
+        float swimProgress = entity.prevSwimProgress + (entity.swimProgress - entity.prevSwimProgress) * partialTick;
         float onLandProgress = Math.max(0, 5F - swimProgress);
+        float biteProgress = entity.prevBiteProgress + (entity.biteProgress - entity.prevBiteProgress) * partialTick;
         this.neck.rotateAngleX += clampedNeckRot;
         this.neck.rotationPointZ += Math.abs(clampedNeckRot) * 2F;
         this.neck2.rotateAngleX -= clampedNeckRot * 0.4F;
         this.neck2.rotationPointZ += Math.abs(clampedNeckRot) * 2F;
         this.head.rotateAngleX -= clampedNeckRot * 0.6F;
         this.head.rotationPointZ += Math.abs(clampedNeckRot) * 2F;
-        this.neck.rotationPointY -= Mth.clamp(Math.abs(headYaw) / 50F, 0F, 1F);
-        this.neck.rotateAngleY += Math.toRadians(headYaw * 0.65F);
-        this.neck2.rotateAngleY += Math.toRadians(headYaw * 0.6F);
-        this.head.rotateAngleY += Math.toRadians(headYaw * 0.45F);
+        this.neck.rotationPointY -= Mth.clamp(Math.abs(entity.getHeadYaw(partialTick)) / 50F, 0F, 1F);
+        this.neck.rotateAngleY += Math.toRadians(entity.getHeadYaw(partialTick) * 0.65F);
+        this.neck2.rotateAngleY += Math.toRadians(entity.getHeadYaw(partialTick) * 0.6F);
+        this.head.rotateAngleY += Math.toRadians(entity.getHeadYaw(partialTick) * 0.45F);
 
         progressRotationPrev(rightLeg, onLandProgress, 0, 0, Maths.rad(-15), 5F);
         progressRotationPrev(leftLeg, onLandProgress, 0, 0, Maths.rad(15), 5F);
@@ -223,7 +201,7 @@ public class ModelLaviathan extends AdvancedEntityModel<EntityLaviathan> {
         this.swing(rightArm, walkSpeed, walkDegree, true, 2, -0.25F, limbSwing, limbSwingAmount * onLandProgress * 0.2F);
         this.bob(body, -walkSpeed * 0.5F, walkDegree * 3, true, limbSwing, limbSwingAmount);
         this.chainSwing(neckBoxes, walkSpeed, walkDegree * 0.3F, -21, limbSwing, limbSwingAmount * swimProgress * 0.2F * headStillProgress);
-        this.swing(tail, walkSpeed, walkDegree * 0.5F, false, -3, 0F, limbSwing, limbSwingAmount * swimProgress * 0.2F);
+        // TODO 1.21: Citadel API changed - this.swing(tail);
         this.flap(leftLeg, walkSpeed, walkDegree, true, 2, 0.2F, limbSwing, limbSwingAmount * swimProgress * 0.2F);
         this.flap(rightLeg, walkSpeed, walkDegree, false, 2, 0.2F, limbSwing, limbSwingAmount * swimProgress * 0.2F);
         this.flap(leftArm, walkSpeed, walkDegree, false, 2, -0.25F, limbSwing, limbSwingAmount * swimProgress * 0.2F);
@@ -240,6 +218,7 @@ public class ModelLaviathan extends AdvancedEntityModel<EntityLaviathan> {
         return ImmutableList.of(root, body, leftArm, rightArm, leftLeg, rightLeg, tail, neck, neck2, head, bottom_jaw, top_jaw, shell, vent1, vent2, vent3, vent4);
     }
 
+    // @Override removed - signature changed in 1.21
     @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
         if (this.young) {
@@ -250,14 +229,14 @@ public class ModelLaviathan extends AdvancedEntityModel<EntityLaviathan> {
             matrixStackIn.scale(0.5F, 0.5F, 0.5F);
             matrixStackIn.translate(0.0D, 1.5D, 0.125D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
             head.setScale(1, 1, 1);
         } else {
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
         }

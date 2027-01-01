@@ -8,7 +8,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 
-public class ModelVoidWorm extends AdvancedEntityModel<EntityVoidWorm> {
+public class ModelVoidWorm extends AlexAdvancedEntityModel<EntityVoidWorm> {
 	private final AdvancedModelBox root;
 	private final AdvancedModelBox neck;
 	private final AdvancedModelBox topfrills_left;

@@ -2,7 +2,7 @@ package com.github.alexthe666.alexsmobs.item;
 
 import com.github.alexthe666.alexsmobs.AlexsMobs;
 import com.github.alexthe666.alexsmobs.entity.IFalconry;
-import com.github.alexthe666.alexsmobs.message.MessageSyncEntityPos;
+import com.github.alexthe666.alexsmobs.network.MessageSyncEntityPos;
 import com.google.common.base.Predicate;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,7 +24,6 @@ public class ItemFalconryGlove extends Item implements ILeftClick {
         super(properties);
     }
 
-    @Override
     public void initializeClient(java.util.function.Consumer<IClientItemExtensions> consumer) {
         consumer.accept((IClientItemExtensions) AlexsMobs.PROXY.getISTERProperties());
     }
@@ -71,12 +70,12 @@ public class ItemFalconryGlove extends Item implements ILeftClick {
             }
 
             if(!playerIn.getPassengers().isEmpty()){
-                for(Entity entity : new java.util.ArrayList<>(playerIn.getPassengers())){
+                for(Entity entity : playerIn.getPassengers()){
                     if(entity instanceof IFalconry && entity instanceof Animal animal){
                         IFalconry falcon = (IFalconry)entity;
                         animal.removeVehicle();
-                        animal.moveTo(playerIn.getX(), playerIn.getEyeY(), playerIn.getZ(), animal.getYRot(), animal.getXRot());
-                        if(animal.level().isClientSide){
+                        animal.snapTo(playerIn.getX(), playerIn.getEyeY(), playerIn.getZ(), animal.getYRot(), animal.getXRot());
+                        if(animal.level().isClientSide()){
                             AlexsMobs.sendMSGToServer(new MessageSyncEntityPos(animal.getId(), playerIn.getX(), playerIn.getEyeY(), playerIn.getZ()));
                         }else{
                             AlexsMobs.sendMSGToAll(new MessageSyncEntityPos(animal.getId(), playerIn.getX(), playerIn.getEyeY(), playerIn.getZ()));

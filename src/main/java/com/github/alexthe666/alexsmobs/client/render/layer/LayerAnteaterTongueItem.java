@@ -1,34 +1,41 @@
 package com.github.alexthe666.alexsmobs.client.render.layer;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelAnteater;
 import com.github.alexthe666.alexsmobs.client.model.ModelLeafcutterAnt;
+import com.github.alexthe666.alexsmobs.client.render.AMRenderTypes;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
 import com.github.alexthe666.alexsmobs.client.render.RenderAnteater;
 import com.github.alexthe666.alexsmobs.entity.EntityAnteater;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
-public class LayerAnteaterTongueItem extends RenderLayer<EntityAnteater, ModelAnteater> {
+public class LayerAnteaterTongueItem extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntityAnteater>> {
 
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/leafcutter_ant.png");
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/leafcutter_ant.png");
     private final ModelLeafcutterAnt ANT_MODEL = new ModelLeafcutterAnt();
 
     public LayerAnteaterTongueItem(RenderAnteater render) {
         super(render);
     }
 
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntityAnteater anteater, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+    @Override
+    public void submit(PoseStack matrixStackIn, SubmitNodeCollector bufferIn, int packedLightIn, LivingEntityRenderState renderState, float netHeadYaw, float headPitch) {
+        EntityAnteater anteater = AlexsMobsClientKeys.getLiving(renderState) instanceof EntityAnteater a ? a : null;
+        if (anteater == null) {
+            return;
+        }
         ItemStack itemstack = anteater.getMainHandItem();
         if(!itemstack.isEmpty() || anteater.hasAntOnTongue()){
+            float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+            float ageInTicks = renderState.ageInTicks;
             double tongueM = Math.min(Math.sin(ageInTicks * 0.15F), 0);
             float scaleItem = -0.2F * (float) tongueM * (anteater.prevTongueProgress + (anteater.tongueProgress - anteater.prevTongueProgress) * partialTicks * 0.2F);
 
@@ -47,15 +54,13 @@ public class LayerAnteaterTongueItem extends RenderLayer<EntityAnteater, ModelAn
             if(anteater.hasAntOnTongue()){
                 matrixStackIn.pushPose();
                 matrixStackIn.translate(0F, -1.35F, -0.01F);
-                VertexConsumer ivertexbuilder = bufferIn.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-                ANT_MODEL.animateAnteater(anteater, partialTicks);
-                ANT_MODEL.renderToBuffer(matrixStackIn, ivertexbuilder, packedLightIn, OverlayTexture.NO_OVERLAY, -1);
+                ((OrderedSubmitNodeCollector) bufferIn).submitCustomGeometry(matrixStackIn, AMRenderTypes.entityCutoutNoCull(TEXTURE), (pose, ivertexbuilder) -> {
+                    ANT_MODEL.animateAnteater(anteater, partialTicks);
+                    PoseStack modelStack = new PoseStack();
+                    modelStack.last().set(pose);
+                    ANT_MODEL.renderToBuffer(modelStack, ivertexbuilder, packedLightIn, OverlayTexture.NO_OVERLAY, -1);
+                });
                 matrixStackIn.popPose();
-
-            }else{
-                matrixStackIn.mulPose(Axis.XP.rotationDegrees(90F));
-                ItemInHandRenderer renderer = Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer();
-                renderer.renderItem(anteater, itemstack, ItemDisplayContext.GROUND, false, matrixStackIn, bufferIn, packedLightIn);
             }
             matrixStackIn.popPose();
             matrixStackIn.popPose();
@@ -63,11 +68,16 @@ public class LayerAnteaterTongueItem extends RenderLayer<EntityAnteater, ModelAn
     }
 
     protected void translateToTongue(PoseStack matrixStack) {
-        this.getParentModel().root.translateAndRotate(matrixStack);
-        this.getParentModel().body.translateAndRotate(matrixStack);
-        this.getParentModel().head.translateAndRotate(matrixStack);
-        this.getParentModel().snout.translateAndRotate(matrixStack);
-        this.getParentModel().tongue1.translateAndRotate(matrixStack);
-        this.getParentModel().tongue2.translateAndRotate(matrixStack);
+        ModelAnteater m = modelAnteater();
+        m.root.translateAndRotate(matrixStack);
+        m.body.translateAndRotate(matrixStack);
+        m.head.translateAndRotate(matrixStack);
+        m.snout.translateAndRotate(matrixStack);
+        m.tongue1.translateAndRotate(matrixStack);
+        m.tongue2.translateAndRotate(matrixStack);
+    }
+
+    private ModelAnteater modelAnteater() {
+        return (ModelAnteater) ((CitadelEntityModelBridge<?>) getParentModel()).citadel();
     }
 }

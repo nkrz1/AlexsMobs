@@ -12,7 +12,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 
-public class ModelElephant extends AdvancedEntityModel<EntityElephant> {
+public class ModelElephant extends AlexAdvancedEntityModel<EntityElephant> {
     public final AdvancedModelBox root;
     public final AdvancedModelBox body;
     public final AdvancedModelBox cabin;
@@ -290,6 +290,7 @@ public class ModelElephant extends AdvancedEntityModel<EntityElephant> {
         animator.resetKeyframe(5);
     }
 
+    @Override
     public void renderToBuffer(PoseStack matrixStackIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {
         if (this.young) {
             float f = 1.5F;
@@ -304,7 +305,7 @@ public class ModelElephant extends AdvancedEntityModel<EntityElephant> {
             matrixStackIn.scale(0.35F, 0.35F, 0.35F);
             matrixStackIn.translate(0.0D, 2.8D, 0D);
             parts().forEach((p_228292_8_) -> {
-                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228292_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
             head.setScale(1, 1, 1);
@@ -314,7 +315,7 @@ public class ModelElephant extends AdvancedEntityModel<EntityElephant> {
             head.rotationPointY = -2.0F;
             matrixStackIn.pushPose();
             parts().forEach((p_228290_8_) -> {
-                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, -1);
+                p_228290_8_.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
             });
             matrixStackIn.popPose();
         }
@@ -328,7 +329,7 @@ public class ModelElephant extends AdvancedEntityModel<EntityElephant> {
         float walkDegree = 0.4F;
         float idleSpeed = 0.1F;
         float idleDegree = 0.2F;
-        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float sitProgress = entityIn.prevSitProgress + (entityIn.sitProgress - entityIn.prevSitProgress) * partialTick;
         float standProgress = entityIn.prevStandProgress + (entityIn.standProgress - entityIn.prevStandProgress) * partialTick;
         progressRotationPrev(body, standProgress, Maths.rad(-60),  0, 0, 5F);
@@ -391,5 +392,31 @@ public class ModelElephant extends AdvancedEntityModel<EntityElephant> {
         AdvancedModelBox.rotateAngleX = x;
         AdvancedModelBox.rotateAngleY = y;
         AdvancedModelBox.rotateAngleZ = z;
+    }
+
+    /**
+     * Copies live pose from another elephant model (same mesh layout), used by {@code LayerElephantOverlays}
+     * before running {@link #setupAnim} on the overlay model.
+     */
+    public void copyPropertiesTo(ModelElephant target) {
+        java.util.Iterator<AdvancedModelBox> src = this.getAllParts().iterator();
+        java.util.Iterator<AdvancedModelBox> dst = target.getAllParts().iterator();
+        while (src.hasNext() && dst.hasNext()) {
+            AdvancedModelBox from = src.next();
+            AdvancedModelBox to = dst.next();
+            to.rotateAngleX = from.rotateAngleX;
+            to.rotateAngleY = from.rotateAngleY;
+            to.rotateAngleZ = from.rotateAngleZ;
+            to.rotationPointX = from.rotationPointX;
+            to.rotationPointY = from.rotationPointY;
+            to.rotationPointZ = from.rotationPointZ;
+            to.offsetX = from.offsetX;
+            to.offsetY = from.offsetY;
+            to.offsetZ = from.offsetZ;
+            to.scaleX = from.scaleX;
+            to.scaleY = from.scaleY;
+            to.scaleZ = from.scaleZ;
+            to.scaleChildren = from.scaleChildren;
+        }
     }
 }

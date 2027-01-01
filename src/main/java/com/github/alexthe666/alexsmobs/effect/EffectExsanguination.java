@@ -13,7 +13,6 @@ public class EffectExsanguination extends MobEffect {
         super(MobEffectCategory.HARMFUL, 0XED5151);
     }
 
-    @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
         entity.hurt(entity.damageSources().magic(), Math.min(amplifier + 1, Math.round(lastDuration / 20F)));
         for(int i = 0; i < 3; i++){

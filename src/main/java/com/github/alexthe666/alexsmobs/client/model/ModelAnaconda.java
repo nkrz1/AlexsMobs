@@ -11,7 +11,7 @@ import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
-public class ModelAnaconda<T extends LivingEntity> extends AdvancedEntityModel<T> {
+public class ModelAnaconda<T extends LivingEntity> extends AlexAdvancedEntityModel<T> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox part;
     private AdvancedModelBox jaw;
@@ -37,7 +37,7 @@ public class ModelAnaconda<T extends LivingEntity> extends AdvancedEntityModel<T
                 part.setRotationPoint(0.0F, 0, 0.0F);
                 part.setTextureOffset(33, 32).addBox(-3.0F, -3.0F, -8, 6.0F, 6.0F, 16.0F, 0.0F, false);
             }
-            case BODY -> {
+            default -> {
                 part.setRotationPoint(0.0F, 0, -8.0F);
                 part.setTextureOffset(33, 8).addBox(-4.0F, -4.0F, 0, 8.0F, 7.0F, 16.0F, 0.0F, false);
             }

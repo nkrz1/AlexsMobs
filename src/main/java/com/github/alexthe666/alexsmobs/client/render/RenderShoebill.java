@@ -5,19 +5,27 @@ import com.github.alexthe666.alexsmobs.entity.EntityShoebill;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderShoebill extends MobRenderer<EntityShoebill, ModelShoebill> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/shoebill.png");
+public class RenderShoebill extends MobRenderer<EntityShoebill, LivingEntityRenderState, CitadelEntityModelBridge<EntityShoebill>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/shoebill.png");
 
     public RenderShoebill(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelShoebill(), 0.3F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelShoebill()), 0.3F);
     }
 
-    protected void scale(EntityShoebill entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
-    public ResourceLocation getTextureLocation(EntityShoebill entity) {
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+    }
+
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }

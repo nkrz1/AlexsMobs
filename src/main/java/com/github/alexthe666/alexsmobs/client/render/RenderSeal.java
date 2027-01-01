@@ -1,111 +1,120 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelSeal;
 import com.github.alexthe666.alexsmobs.client.render.layer.LayerSealItem;
 import com.github.alexthe666.alexsmobs.entity.EntitySeal;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
+import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class RenderSeal extends MobRenderer<EntitySeal, ModelSeal> {
-    private static final ResourceLocation TEXTURE_BROWN_0 = ResourceLocation.parse("alexsmobs:textures/entity/seal/seal_brown_0.png");
-    private static final ResourceLocation TEXTURE_BROWN_1 = ResourceLocation.parse("alexsmobs:textures/entity/seal/seal_brown_1.png");
-    private static final ResourceLocation TEXTURE_ARCTIC_0 = ResourceLocation.parse("alexsmobs:textures/entity/seal/seal_arctic_0.png");
-    private static final ResourceLocation TEXTURE_ARCTIC_1 = ResourceLocation.parse("alexsmobs:textures/entity/seal/seal_arctic_1.png");
-    private static final ResourceLocation TEXTURE_ARCTIC_BABY = ResourceLocation.parse("alexsmobs:textures/entity/seal/seal_arctic_baby.png");
-    private static final ResourceLocation TEXTURE_TEARS = ResourceLocation.parse("alexsmobs:textures/entity/seal/seal_crying.png");
-    private static final ResourceLocation TEXTURE_TONGUE = ResourceLocation.parse("alexsmobs:textures/entity/seal/seal_tongue.png");
+public class RenderSeal extends MobRenderer<EntitySeal, LivingEntityRenderState, CitadelEntityModelBridge<EntitySeal>> {
+    private static final Identifier TEXTURE_BROWN_0 = Identifier.parse("alexsmobs:textures/entity/seal/seal_brown_0.png");
+    private static final Identifier TEXTURE_BROWN_1 = Identifier.parse("alexsmobs:textures/entity/seal/seal_brown_1.png");
+    private static final Identifier TEXTURE_ARCTIC_0 = Identifier.parse("alexsmobs:textures/entity/seal/seal_arctic_0.png");
+    private static final Identifier TEXTURE_ARCTIC_1 = Identifier.parse("alexsmobs:textures/entity/seal/seal_arctic_1.png");
+    private static final Identifier TEXTURE_ARCTIC_BABY = Identifier.parse("alexsmobs:textures/entity/seal/seal_arctic_baby.png");
+    private static final Identifier TEXTURE_TEARS = Identifier.parse("alexsmobs:textures/entity/seal/seal_crying.png");
 
     public RenderSeal(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelSeal(), 0.45F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelSeal()), 0.45F);
         this.addLayer(new LayerSealItem(this));
         this.addLayer(new SealTearsLayer(this));
     }
 
-    protected boolean shouldShowName(EntitySeal seal) {
-        return super.shouldShowName(seal) || seal.isTearsEasterEgg();
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
-    public ResourceLocation getTextureLocation(EntitySeal entity) {
-        if(entity.isArctic()){
+    @Override
+    protected boolean shouldShowName(EntitySeal seal, double distanceToCameraSq) {
+        return super.shouldShowName(seal, distanceToCameraSq) || seal.isTearsEasterEgg();
+    }
+
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
+        EntitySeal entity = AlexsMobsClientKeys.getLiving(state) instanceof EntitySeal s ? s : null;
+        if (entity == null) {
+            return TEXTURE_BROWN_0;
+        }
+        if (entity.isArctic()) {
             return entity.isBaby() ? TEXTURE_ARCTIC_BABY : entity.getVariant() == 1 ? TEXTURE_ARCTIC_1 : TEXTURE_ARCTIC_0;
         }
         return entity.getVariant() == 1 ? TEXTURE_BROWN_1 : TEXTURE_BROWN_0;
     }
 
     @Override
-    protected void renderNameTag(EntitySeal seal, Component text, PoseStack poseStack, MultiBufferSource bufferSrc, int numberIn, float partialTicks) {
-        if(seal.isTearsEasterEgg()){
-            double d0 = this.entityRenderDispatcher.distanceToSqr(seal);
-            if (d0 < 4096) { // 64 blocks squared
-                boolean flag = !seal.isDiscrete();
-                float f = seal.getBbHeight() + 0.5F;
-                String[] split = text.getString(512).split(" ");
-                StringBuilder recombined = new StringBuilder();
-                List<String> strings = new ArrayList<>();
-                for(int wordIndex = 0; wordIndex < split.length; wordIndex++){
-                    recombined.append(split[wordIndex]).append(" ");
-                    if(recombined.length() > 15 || wordIndex == split.length - 1){
-                        strings.add(recombined.toString());
-                        recombined = new StringBuilder();
-                    }
+    protected void submitNameDisplay(LivingEntityRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
+        EntitySeal seal = AlexsMobsClientKeys.getLiving(state) instanceof EntitySeal s ? s : null;
+        if (seal != null && seal.isTearsEasterEgg() && state.nameTag != null && state.distanceToCameraSq < 4096.0) {
+            poseStack.pushPose();
+            if (state.scoreText != null) {
+                var scoreEvent = new RenderNameTagEvent.DoRender(state, state.scoreText, this, poseStack, submitNodeCollector, camera, state.partialTick);
+                if (!NeoForge.EVENT_BUS.post(scoreEvent).isCanceled()) {
+                    submitNodeCollector.submitNameTag(
+                        poseStack, state.nameTagAttachment, 0, state.scoreText, !state.isDiscrete, state.lightCoords, state.distanceToCameraSq, camera
+                    );
                 }
-                int i = 10 - 10 * strings.size();
-
-                poseStack.pushPose();
-                poseStack.translate(0.0D, (double)f, 0.0D);
-                poseStack.mulPose(this.entityRenderDispatcher.cameraOrientation());
-                poseStack.scale(-0.025F, -0.025F, 0.025F);
-                Matrix4f matrix4f = poseStack.last().pose();
-                float f1 = 1F;//Minecraft.getInstance().options.getBackgroundOpacity(1.25F);
-                int j = 0XFFFFFFFF;
-                Font font = this.getFont();
-                String widest = "";
-                for(String print : strings) {
-                    if(font.width(widest) < font.width(print)){
-                        widest = print;
-                    }
-                }
-                float widestCenter = (float)(-font.width(widest) / 2);
-                for(String print : strings){
-                    float f2 = (float)(-font.width(print) / 2);
-                    poseStack.translate(0.0D, 0.0D, 0.1D);
-                    font.drawInBatch(widest, widestCenter, (float)i, j, false, matrix4f, bufferSrc, Font.DisplayMode.NORMAL, j, 240);
-                    poseStack.translate(0.0D, 0.0D, -0.1D);
-                    font.drawInBatch(print, f2, (float)i, 1, false, matrix4f, bufferSrc, Font.DisplayMode.NORMAL, j, 240);
-                    font.drawInBatch(print, f2, (float)i, 0, false, matrix4f, bufferSrc, Font.DisplayMode.NORMAL, j, 240);
-                    i += 10;
-                }
-
-                poseStack.popPose();
+                poseStack.translate(0.0F, 9.0F * 1.15F * 0.025F, 0.0F);
             }
-        }else{
-            super.renderNameTag(seal, text, poseStack, bufferSrc, numberIn, partialTicks);
+            String[] split = state.nameTag.getString(512).split(" ");
+            StringBuilder recombined = new StringBuilder();
+            List<String> strings = new ArrayList<>();
+            for (int wordIndex = 0; wordIndex < split.length; wordIndex++) {
+                recombined.append(split[wordIndex]).append(" ");
+                if (recombined.length() > 15 || wordIndex == split.length - 1) {
+                    strings.add(recombined.toString());
+                    recombined = new StringBuilder();
+                }
+            }
+            int offset = 10 - 10 * strings.size();
+            for (String print : strings) {
+                Component line = Component.literal(print);
+                var event = new RenderNameTagEvent.DoRender(state, line, this, poseStack, submitNodeCollector, camera, state.partialTick);
+                if (!NeoForge.EVENT_BUS.post(event).isCanceled()) {
+                    submitNodeCollector.submitNameTag(
+                        poseStack, state.nameTagAttachment, offset, line, !state.isDiscrete, state.lightCoords, state.distanceToCameraSq, camera
+                    );
+                }
+                poseStack.translate(0.0F, 9.0F * 1.15F * 0.025F, 0.0F);
+                offset += 10;
+            }
+            poseStack.popPose();
+            return;
         }
+        super.submitNameDisplay(state, poseStack, submitNodeCollector, camera);
     }
 
-    static class SealTearsLayer extends RenderLayer<EntitySeal, ModelSeal> {
+    static class SealTearsLayer extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntitySeal>> {
 
         public SealTearsLayer(RenderSeal p_i50928_1_) {
             super(p_i50928_1_);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntitySeal entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-            if(entitylivingbaseIn.isTearsEasterEgg()){
-                VertexConsumer lead = bufferIn.getBuffer(AMRenderTypes.entityCutoutNoCull(TEXTURE_TEARS));
-                this.getParentModel().renderToBuffer(matrixStackIn, lead, packedLightIn, LivingEntityRenderer.getOverlayCoords(entitylivingbaseIn, 0), -1);
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntitySeal entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntitySeal s ? s : null;
+            if (entitylivingbaseIn == null || !entitylivingbaseIn.isTearsEasterEgg()) {
+                return;
             }
+            this.getParentModel().setupAnim(state);
+            int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+            collector.submitCustomGeometry(matrixStackIn, AMRenderTypes.entityCutoutNoCull(TEXTURE_TEARS), (pose, lead) ->
+                this.getParentModel().renderCitadelToBuffer(pose, lead, packedLightIn, overlay, -1)
+            );
         }
     }
 }

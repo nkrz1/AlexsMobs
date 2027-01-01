@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-public class ModelFlutter extends AdvancedEntityModel<EntityFlutter> {
+public class ModelFlutter extends AlexAdvancedEntityModel<EntityFlutter> {
 
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;

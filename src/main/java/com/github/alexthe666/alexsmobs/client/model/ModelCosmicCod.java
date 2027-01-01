@@ -8,7 +8,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.util.Mth;
 
-public class ModelCosmicCod extends AdvancedEntityModel<EntityCosmicCod> {
+public class ModelCosmicCod extends AlexAdvancedEntityModel<EntityCosmicCod> {
     private final AdvancedModelBox root;
     private final AdvancedModelBox body;
     private final AdvancedModelBox left_fin;

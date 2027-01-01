@@ -15,11 +15,14 @@
     "announce_to_chat": true,
     "hidden": false
   },
+
   "criteria": {
     "spyglass_at_bison": {
       "conditions": {
         "item": {
-          "items": "minecraft:spyglass"
+          "items": [
+            "minecraft:spyglass"
+          ]
         },
         "player": [
           {

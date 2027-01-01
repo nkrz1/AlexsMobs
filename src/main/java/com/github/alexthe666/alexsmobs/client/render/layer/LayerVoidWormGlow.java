@@ -1,90 +1,126 @@
 package com.github.alexthe666.alexsmobs.client.render.layer;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
+import com.github.alexthe666.alexsmobs.client.model.AlexAdvancedEntityModel;
+import com.github.alexthe666.alexsmobs.client.model.ModelVoidWorm;
 import com.github.alexthe666.alexsmobs.client.model.ModelVoidWormBody;
 import com.github.alexthe666.alexsmobs.client.model.ModelVoidWormTail;
-import com.github.alexthe666.alexsmobs.client.render.AMColorUtil;
-import com.github.alexthe666.alexsmobs.client.render.AMRenderTypes;
+import com.github.alexthe666.alexsmobs.client.render.CitadelEntityModelBridge;
+import com.github.alexthe666.alexsmobs.client.render.RenderVoidWormBody;
 import com.github.alexthe666.alexsmobs.client.render.misc.VoidWormMetadataSection;
+import com.github.alexthe666.alexsmobs.entity.EntityVoidWorm;
 import com.github.alexthe666.alexsmobs.entity.EntityVoidWormPart;
+import com.github.alexthe666.citadel.client.model.AdvancedEntityModel;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.Object2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
-public abstract class LayerVoidWormGlow<T extends LivingEntity> extends RenderLayer<T, EntityModel<T>> {
+public abstract class LayerVoidWormGlow<M extends EntityModel<LivingEntityRenderState>> extends RenderLayer<LivingEntityRenderState, M> {
 
     private final ResourceManager resourceManager;
-    private final Object2BooleanMap<ResourceLocation> mcmetaData;
-    private EntityModel<T> layerModel;
-    private final EntityModel bodyModel = new ModelVoidWormBody(1.001F);
-    private final EntityModel tailModel = new ModelVoidWormTail(1.001F);
+    private final Object2BooleanMap<Identifier> mcmetaData;
+    private final ModelVoidWormBody bodyModel = new ModelVoidWormBody(1.001F);
+    private final ModelVoidWormTail tailModel = new ModelVoidWormTail(1.001F);
+    private final ModelVoidWorm headGlowModel = new ModelVoidWorm(1.001F);
 
-    public LayerVoidWormGlow(RenderLayerParent<T, EntityModel<T>> renderer, ResourceManager resourceManager,
-            EntityModel<T> layerModel) {
+    public LayerVoidWormGlow(RenderLayerParent<LivingEntityRenderState, M> renderer, ResourceManager resourceManager) {
         super(renderer);
         this.resourceManager = resourceManager;
         this.mcmetaData = new Object2BooleanOpenHashMap<>();
-        this.layerModel = layerModel;
     }
 
     @Override
-    public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, T worm, float limbSwing,
-            float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-        ResourceLocation texture = getGlowTexture(worm);
+    public void submit(PoseStack poseStack, SubmitNodeCollector collector, int packedLight, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+        LivingEntity wormLiving = AlexsMobsClientKeys.getLiving(state);
+        if (wormLiving == null) {
+            return;
+        }
+        Identifier texture = getGlowTexture(wormLiving);
         boolean special = isSpecialRenderer(texture);
+        float limbSwing = state.walkAnimationPos;
+        float limbSwingAmount = Math.min(1.0F, state.walkAnimationSpeed);
+        float ageInTicks = state.ageInTicks;
+        float netHead = state.yRot;
+        float pitch = state.xRot;
 
-        if (isGlowing(worm) || special) {
-            if (special) {
-                if (worm instanceof EntityVoidWormPart body) {
-                    this.layerModel = body.isTail() ? tailModel : bodyModel;
-                }
-                this.layerModel.setupAnim(worm, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-                VertexConsumer consumer = AMRenderTypes.createMergedVertexConsumer(bufferIn.getBuffer(AMRenderTypes.VOID_WORM_PORTAL_OVERLAY), bufferIn.getBuffer(RenderType.entityCutoutNoCull(texture)));
-                this.layerModel.renderToBuffer(matrixStackIn, consumer, 240, OverlayTexture.NO_OVERLAY, -1);
+        if (!isGlowing(wormLiving) && !special) {
+            return;
+        }
+        if (special) {
+            if (wormLiving instanceof EntityVoidWormPart part) {
+                AlexAdvancedEntityModel<EntityVoidWormPart> layerActive = part.isTail() ? tailModel : bodyModel;
+                layerActive.prepareMobModel(part, limbSwing, limbSwingAmount, ageInTicks);
+                layerActive.setupAnim(part, limbSwing, limbSwingAmount, ageInTicks, netHead, pitch);
+                collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(texture), (pose, consumer) ->
+                    AlexAdvancedEntityModel.withCitadelSubmitPose(pose, new PoseStack(), scratch -> layerActive.renderToBuffer(scratch, consumer, 240, OverlayTexture.NO_OVERLAY, -1))
+                );
+            } else if (wormLiving instanceof EntityVoidWorm headWorm) {
+                headGlowModel.prepareMobModel(headWorm, limbSwing, limbSwingAmount, ageInTicks);
+                headGlowModel.setupAnim(headWorm, limbSwing, limbSwingAmount, ageInTicks, netHead, pitch);
+                collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(texture), (pose, consumer) ->
+                    AlexAdvancedEntityModel.withCitadelSubmitPose(pose, new PoseStack(), scratch -> headGlowModel.renderToBuffer(scratch, consumer, 240, OverlayTexture.NO_OVERLAY, -1))
+                );
+            }
+        } else {
+            getAlpha(wormLiving);
+            M pm = getParentModel();
+            if (pm instanceof CitadelEntityModelBridge<?> bridge) {
+                @SuppressWarnings("unchecked")
+                AdvancedEntityModel<LivingEntity> adv = (AdvancedEntityModel<LivingEntity>) bridge.citadel();
+                adv.prepareMobModel(wormLiving, limbSwing, limbSwingAmount, ageInTicks);
+                adv.setupAnim(wormLiving, limbSwing, limbSwingAmount, ageInTicks, netHead, pitch);
+                collector.submitCustomGeometry(poseStack, RenderTypes.eyes(texture), (pose, consumer) ->
+                    AlexAdvancedEntityModel.withCitadelSubmitPose(pose, new PoseStack(), scratch -> adv.renderToBuffer(scratch, consumer, 240, LivingEntityRenderer.getOverlayCoords(state, 1.0F), -1))
+                );
             } else {
-                float f = getAlpha(worm);
-                this.getParentModel().renderToBuffer(matrixStackIn, bufferIn.getBuffer(RenderType.eyes(texture)), 240,
-                        LivingEntityRenderer.getOverlayCoords(worm, 1.0F), AMColorUtil.packColor(1.0F, 1.0F, 1.0F, f));
+                AlexAdvancedEntityModel<EntityVoidWormPart> mesh = RenderVoidWormBody.eyesMeshForLayer(wormLiving, pm);
+                if (mesh != null && wormLiving instanceof EntityVoidWormPart part) {
+                    mesh.prepareMobModel(part, limbSwing, limbSwingAmount, ageInTicks);
+                    mesh.setupAnim(part, limbSwing, limbSwingAmount, ageInTicks, netHead, pitch);
+                    collector.submitCustomGeometry(poseStack, RenderTypes.eyes(texture), (pose, consumer) ->
+                        AlexAdvancedEntityModel.withCitadelSubmitPose(pose, new PoseStack(), scratch -> mesh.renderToBuffer(scratch, consumer, 240, LivingEntityRenderer.getOverlayCoords(state, 1.0F), -1))
+                    );
+                }
             }
         }
     }
 
-    public abstract ResourceLocation getGlowTexture(LivingEntity worm);
+    public abstract Identifier getGlowTexture(LivingEntity worm);
 
     public abstract boolean isGlowing(LivingEntity livingEntity);
 
     public abstract float getAlpha(LivingEntity livingEntity);
 
-    private boolean isSpecialRenderer(ResourceLocation resourceLocation) {
-        if (mcmetaData.containsKey(resourceLocation)) {
-            return mcmetaData.getBoolean(resourceLocation);
+    private boolean isSpecialRenderer(Identifier id) {
+        if (mcmetaData.containsKey(id)) {
+            return mcmetaData.getBoolean(id);
         }
-        if (this.resourceManager.getResource(resourceLocation).isPresent()) {
-            Resource resource = this.resourceManager.getResource(resourceLocation).get();
+        if (this.resourceManager.getResource(id).isPresent()) {
+            Resource resource = this.resourceManager.getResource(id).get();
             try {
-                VoidWormMetadataSection section = resource.metadata().getSection(VoidWormMetadataSection.SERIALIZER)
-                        .orElse(new VoidWormMetadataSection());
-                mcmetaData.put(resourceLocation, section.isEndPortalTexture());
+                VoidWormMetadataSection section = resource.metadata().getSection(VoidWormMetadataSection.TYPE).orElse(new VoidWormMetadataSection(false));
+                mcmetaData.put(id, section.isEndPortalTexture());
                 return section.isEndPortalTexture();
             } catch (Exception e) {
                 e.printStackTrace();
-                mcmetaData.put(resourceLocation, false);
+                mcmetaData.put(id, false);
                 return false;
             }
         }
-        mcmetaData.put(resourceLocation, false);
+        mcmetaData.put(id, false);
         return false;
     }
-
 }

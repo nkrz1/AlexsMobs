@@ -1,43 +1,61 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
+import com.github.alexthe666.alexsmobs.client.AlexsMobsClientKeys;
 import com.github.alexthe666.alexsmobs.client.model.ModelSeagull;
 import com.github.alexthe666.alexsmobs.entity.EntitySeagull;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
-public class RenderSeagull extends MobRenderer<EntitySeagull, ModelSeagull> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/seagull.png");
-    private static final ResourceLocation TEXTURE_WINGULL = ResourceLocation.parse("alexsmobs:textures/entity/seagull_wingull.png");
+public class RenderSeagull extends MobRenderer<EntitySeagull, LivingEntityRenderState, CitadelEntityModelBridge<EntitySeagull>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/seagull.png");
+    private static final Identifier TEXTURE_WINGULL = Identifier.parse("alexsmobs:textures/entity/seagull_wingull.png");
 
     public RenderSeagull(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelSeagull(), 0.2F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelSeagull()), 0.2F);
         this.addLayer(new LayerHeldItem(this));
     }
 
-    protected void scale(EntitySeagull entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
-    public ResourceLocation getTextureLocation(EntitySeagull entity) {
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+    }
+
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
+        EntitySeagull entity = AlexsMobsClientKeys.getLiving(state) instanceof EntitySeagull s ? s : null;
+        if (entity == null) {
+            return TEXTURE;
+        }
         return entity.isWingull() ? TEXTURE_WINGULL : TEXTURE;
     }
 
-    static class LayerHeldItem extends RenderLayer<EntitySeagull, ModelSeagull> {
+    static class LayerHeldItem extends RenderLayer<LivingEntityRenderState, CitadelEntityModelBridge<EntitySeagull>> {
 
         public LayerHeldItem(RenderSeagull render) {
             super(render);
         }
 
-        public void render(PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn, EntitySeagull entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
+        @Override
+        public void submit(PoseStack matrixStackIn, SubmitNodeCollector collector, int packedLightIn, LivingEntityRenderState state, float netHeadYaw, float headPitch) {
+            EntitySeagull entitylivingbaseIn = AlexsMobsClientKeys.getLiving(state) instanceof EntitySeagull s ? s : null;
+            if (entitylivingbaseIn == null) {
+                return;
+            }
             ItemStack itemstack = entitylivingbaseIn.getItemBySlot(EquipmentSlot.MAINHAND);
             matrixStackIn.pushPose();
             if (entitylivingbaseIn.isBaby()) {
@@ -50,16 +68,16 @@ public class RenderSeagull extends MobRenderer<EntitySeagull, ModelSeagull> {
             matrixStackIn.mulPose(Axis.YP.rotationDegrees(-2.5F));
             matrixStackIn.mulPose(Axis.XP.rotationDegrees(-90F));
             ItemInHandRenderer renderer = Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer();
-            renderer.renderItem(entitylivingbaseIn, itemstack, ItemDisplayContext.GROUND, false, matrixStackIn, bufferIn, packedLightIn);
+            renderer.renderItem(entitylivingbaseIn, itemstack, ItemDisplayContext.GROUND, matrixStackIn, collector, packedLightIn);
             matrixStackIn.popPose();
             matrixStackIn.popPose();
         }
 
         protected void translateToHand(PoseStack matrixStack) {
-            this.getParentModel().root.translateAndRotate(matrixStack);
-            this.getParentModel().body.translateAndRotate(matrixStack);
-            this.getParentModel().head.translateAndRotate(matrixStack);
-
+            ModelSeagull model = (ModelSeagull) this.getParentModel().citadel();
+            model.root.translateAndRotate(matrixStack);
+            model.body.translateAndRotate(matrixStack);
+            model.head.translateAndRotate(matrixStack);
         }
     }
 }

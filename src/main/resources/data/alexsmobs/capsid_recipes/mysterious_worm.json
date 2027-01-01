@@ -1,11 +1,9 @@
 {
   "ingredients": [
-    {
-      "item": "alexsmobs:mosquito_larva"
-    }
+    "alexsmobs:mosquito_larva"
   ],
   "result": {
-    "id": "alexsmobs:mysterious_worm",
+    "item": "alexsmobs:mysterious_worm",
     "count": 1
   },
   "time": 120

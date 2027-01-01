@@ -1,19 +1,13 @@
 package com.github.alexthe666.alexsmobs.client.render;
 
-import com.github.alexthe666.alexsmobs.AlexsMobs;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-
 import java.awt.*;
 import java.awt.image.BufferedImage;
-
-@OnlyIn(Dist.CLIENT)
 public class OctopusColorRegistry {
 
     public static final BlockState FALLBACK_BLOCK = Blocks.SAND.defaultBlockState();
@@ -25,21 +19,15 @@ public class OctopusColorRegistry {
             return TEXTURES_TO_COLOR.getInt(blockName);
         } else {
             int colorizer = -1;
-            try{
-                colorizer = Minecraft.getInstance().getBlockColors().getColor(stack, null, null, 0);
-            }catch (Exception e){
-                AlexsMobs.LOGGER.warn("Another mod did not use block colorizers correctly.");
-            }
             int color = 0XFFFFFF;
-            if(colorizer == -1){
-                BufferedImage texture = null;
+            if (colorizer == -1) {
                 try {
                     Color texColour = getAverageColour(getTextureAtlas(stack));
                     color = texColour.getRGB();
                 } catch (NullPointerException e) {
                     e.printStackTrace();
                 }
-            }else{
+            } else {
                 color = colorizer;
             }
             TEXTURES_TO_COLOR.put(blockName, color);
@@ -70,6 +58,6 @@ public class OctopusColorRegistry {
     }
 
     private static TextureAtlasSprite getTextureAtlas(BlockState state) {
-        return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getBlockModel(state).getParticleIcon();
+        return Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state).particleMaterial().sprite();
     }
 }

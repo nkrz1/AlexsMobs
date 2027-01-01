@@ -6,22 +6,29 @@ import com.github.alexthe666.alexsmobs.entity.EntitySoulVulture;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
-public class RenderSoulVulture extends MobRenderer<EntitySoulVulture, ModelSoulVulture> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.parse("alexsmobs:textures/entity/soul_vulture/soul_vulture.png");
+public class RenderSoulVulture extends MobRenderer<EntitySoulVulture, LivingEntityRenderState, CitadelEntityModelBridge<EntitySoulVulture>> {
+    private static final Identifier TEXTURE = Identifier.parse("alexsmobs:textures/entity/soul_vulture/soul_vulture.png");
 
     public RenderSoulVulture(EntityRendererProvider.Context renderManagerIn) {
-        super(renderManagerIn, new ModelSoulVulture(), 0.3F);
+        super(renderManagerIn, new CitadelEntityModelBridge<>(new ModelSoulVulture()), 0.3F);
         this.addLayer(new LayerSoulVultureGlow(this));
     }
 
-    protected void scale(EntitySoulVulture entitylivingbaseIn, PoseStack matrixStackIn, float partialTickTime) {
-      //  matrixStackIn.scale(1.2F, 1.2F, 1.2F);
+    @Override
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
+    @Override
+    protected void scale(LivingEntityRenderState state, PoseStack matrixStackIn) {
+        //  matrixStackIn.scale(1.2F, 1.2F, 1.2F);
+    }
 
-    public ResourceLocation getTextureLocation(EntitySoulVulture entity) {
+    @Override
+    public Identifier getTextureLocation(LivingEntityRenderState state) {
         return TEXTURE;
     }
 }

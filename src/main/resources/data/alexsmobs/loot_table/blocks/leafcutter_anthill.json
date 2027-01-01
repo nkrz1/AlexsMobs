@@ -8,14 +8,10 @@
           "type": "minecraft:item",
           "functions": [
             {
-              "function": "minecraft:copy_custom_data",
+              "function": "minecraft:copy_components",
               "source": "block_entity",
-              "ops": [
-                {
-                  "source": "Ants",
-                  "target": "BlockEntityTag.Ants",
-                  "op": "replace"
-                }
+              "include": [
+                "minecraft:custom_data"
               ]
             }
           ],
@@ -26,14 +22,16 @@
         {
           "condition": "minecraft:match_tool",
           "predicate": {
-            "enchantments": [
-              {
-                "enchantment": "minecraft:silk_touch",
-                "levels": {
-                  "min": 1
+            "predicates": {
+              "minecraft:enchantments": [
+                {
+                  "enchantments": "minecraft:silk_touch",
+                  "levels": {
+                    "min": 1
+                  }
                 }
-              }
-            ]
+              ]
+            }
           }
         }
       ]

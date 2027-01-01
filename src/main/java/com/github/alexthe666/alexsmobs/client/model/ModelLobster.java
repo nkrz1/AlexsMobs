@@ -8,7 +8,7 @@ import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.client.Minecraft;
 
-public class ModelLobster extends AdvancedEntityModel<EntityLobster> {
+public class ModelLobster extends AlexAdvancedEntityModel<EntityLobster> {
 	private final AdvancedModelBox root;
 	private final AdvancedModelBox body;
 	private final AdvancedModelBox antenna_left;
@@ -102,7 +102,7 @@ public class ModelLobster extends AdvancedEntityModel<EntityLobster> {
 		float idleDegree = 0.3f;
 		float walkSpeed = 3f;
 		float walkDegree = 0.6F;
-		float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
 		float attackProgress = entityIn.prevAttackProgress + (entityIn.attackProgress - entityIn.prevAttackProgress) * partialTick;
 		progressRotationPrev(arm_left, attackProgress, 0, Maths.rad(45), 0, 5F);
 		progressRotationPrev(arm_right, attackProgress, 0, Maths.rad(-45), 0, 5F);

@@ -1,29 +1,22 @@
 {
-  "criteria": {
-    "useitem": {
-      "conditions": {
-        "item": {
-          "items": "alexsmobs:animal_dictionary"
-        }
-      },
-      "trigger": "minecraft:consume_item"
-    }
-  },
   "display": {
-    "announce_to_chat": true,
-    "background": "alexsmobs:textures/advancement_background.png",
+    "icon": {
+      "id": "alexsmobs:animal_dictionary"
+    },
+    "title": {
+      "translate": "advancements.alexsmobs.root.title"
+    },
     "description": {
       "translate": "advancements.alexsmobs.root.desc"
     },
-    "icon": {
-      "count": 1,
-      "id": "alexsmobs:animal_dictionary"
-    },
+    "background": "minecraft:gui/advancements/backgrounds/adventure",
     "show_toast": true,
-    "title": {
-      "translate": "advancements.alexsmobs.root.title"
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "open_dictionary": {
+      "trigger": "alexsmobs:open_animal_dictionary"
     }
   },
-  "requirements": [["useitem"]],
-  "sends_telemetry_event": true
+  "sends_telemetry_event": false
 }
